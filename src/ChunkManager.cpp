@@ -173,14 +173,91 @@ void ChunkManager::EnqueueWork(std::function<void()> fn){
 }
 
 std::shared_ptr<const Chunk> ChunkManager::GetChunk(ChunkCoord coord) const {
-    std::lock_guard lock(chunksMutex_);
-    return GetChunkUnlocked(coord);
+    return GetMutableChunk(coord);
 }
 
+std::shared_ptr<Chunk> ChunkManager::GetMutableChunk(
+    ChunkCoord coord
+) const {
+    std::lock_guard lock(chunksMutex_);
+    return GetMutableChunkUnlocked(coord);
+}
+
+std::shared_ptr<Chunk> ChunkManager::GetMutableChunkUnlocked(
+    ChunkCoord coord
+) const {
+    auto it = chunks_.find(coord);
+
+    return it != chunks_.end()
+        ? it->second
+        : nullptr;
+}
 
 std::shared_ptr<const Chunk> ChunkManager::GetChunkUnlocked(ChunkCoord coord) const {
     auto it = chunks_.find(coord);
     return it != chunks_.end() ? it->second : nullptr; // get the chunk pointer, if not found nullptr
+}
+
+bool ChunkManager::SetBlock(
+    const glm::ivec3& worldPosition,
+    BlockType type
+) {
+    if (worldPosition.y < 0 ||
+        worldPosition.y >= CHUNK_HEIGHT) {
+        return false;
+    }
+
+    const int chunkX = FloorDiv(
+        worldPosition.x, CHUNK_SIZE
+    );
+
+    const int chunkZ = FloorDiv(
+        worldPosition.z, CHUNK_SIZE
+    );
+
+    const int localX =
+        worldPosition.x - chunkX * CHUNK_SIZE;
+
+    const int localZ =
+        worldPosition.z - chunkZ * CHUNK_SIZE;
+
+    auto chunk = GetMutableChunk({chunkX, chunkZ});
+
+    if (!chunk)
+        return false;
+
+    if (!chunk->TrySetBlock(
+        localX,
+        worldPosition.y,
+        localZ,
+        type
+    )) {
+        return false;
+    }
+
+    // A border block affects the mesh of its adjacent chunk.
+    auto dirtyNeighbor = [&](ChunkCoord coord) {
+        auto neighbor = GetMutableChunk(coord);
+
+        if (neighbor &&
+            neighbor->GetChunkState() != ChunkState::Empty) {
+            neighbor->MarkDirty();
+        }
+    };
+
+    if (localX == 0)
+        dirtyNeighbor({chunkX - 1, chunkZ});
+
+    if (localX == CHUNK_SIZE - 1)
+        dirtyNeighbor({chunkX + 1, chunkZ});
+
+    if (localZ == 0)
+        dirtyNeighbor({chunkX, chunkZ - 1});
+
+    if (localZ == CHUNK_SIZE - 1)
+        dirtyNeighbor({chunkX, chunkZ + 1});
+
+    return true;
 }
 
 ChunkNeighbors ChunkManager::GatherNeighbors(ChunkCoord coord) const
@@ -188,10 +265,10 @@ ChunkNeighbors ChunkManager::GatherNeighbors(ChunkCoord coord) const
     {
         std::lock_guard lock(chunksMutex_);
         return {
-            GetChunkUnlocked({coord.x + 1, coord.z}),
-            GetChunkUnlocked({coord.x - 1, coord.z}),
-            GetChunkUnlocked({coord.x, coord.z + 1}),
-            GetChunkUnlocked({coord.x, coord.z - 1}),
+        GetMutableChunkUnlocked({coord.x + 1, coord.z}),
+        GetMutableChunkUnlocked({coord.x - 1, coord.z}),
+        GetMutableChunkUnlocked({coord.x, coord.z + 1}),
+        GetMutableChunkUnlocked({coord.x, coord.z - 1})
         };
     }
 }

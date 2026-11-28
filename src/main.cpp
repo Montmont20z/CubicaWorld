@@ -22,6 +22,9 @@
 #include "PerformanceMetrics.hpp"
 #include "DebugOverlay.hpp"
 #include "Player.hpp"
+#include "BlockRaycaster.hpp"
+#include "BlockHighlight.hpp"
+#include "BlockType.hpp"
 
 int screenWidth = 1200;
 int screenHeight = 1200;
@@ -153,6 +156,19 @@ int main() {
     chunkShader.Activate();
     glUniform1i(glGetUniformLocation(chunkShader.ID, "atlasTiles"), 16);
     chunkShader.AttachTextureUnit(0, "tex0");
+    
+    Shader blockOutlineShader(
+        "shaders/block_outline.vert.glsl",
+        "shaders/block_outline.frag.glsl"
+    );
+
+    BlockHighlight blockHighlight;
+
+    const bool highlightInitialized = blockHighlight.Initialize();
+
+    if (!highlightInitialized) {
+        LOG_ERROR("Failed to initialize block highlight renderer");
+    }
 
     Camera camera(screenWidth, screenHeight, glm::vec3(0.0f, 68.0f, 0.0f));
     Player player(glm::vec3(0.0f, 68.0f - Player::DEFAULT_EYE_HEIGHT, 0.0f));
@@ -203,6 +219,7 @@ int main() {
 
     bool f1WasDown = false;
     bool jumpWasPressed = false;
+    bool leftMouseWasDown = false;
 
     while (!glfwWindowShouldClose(window)) {
         const double frameStart = glfwGetTime();
@@ -213,6 +230,12 @@ int main() {
         glfwPollEvents();
         
         // 1. Read player input
+        const bool leftMouseDown =
+        glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
+
+        const bool leftMousePressed = leftMouseDown && !leftMouseWasDown;
+
+        leftMouseWasDown = leftMouseDown;
         
         // 2. Handle game mode switching
         const bool f1Down = glfwGetKey(window, GLFW_KEY_F1) == GLFW_PRESS;
@@ -340,6 +363,60 @@ int main() {
             glBeginQuery(GL_TIME_ELAPSED, gpuQueries[static_cast<std::size_t>(activeQueryIndex)]);
         }
         chunkManager.Update(camera.GetPosition(), chunkShader, camera);
+        BlockRaycastResult targetBlock{};
+
+        if (gameMode == GameMode::Survival && !showDebugOverlay) {
+
+            // 1. Cast from the player's eye position.
+            constexpr float BLOCK_REACH = 5.0f;
+
+            targetBlock = BlockRaycaster::Cast(
+                camera.GetPosition(),
+                camera.GetFront(),
+                BLOCK_REACH,
+                chunkManager
+            );
+
+            // 2. Break the selected block on a fresh left click.
+            if (leftMousePressed &&
+                targetBlock.status == RaycastStatus::Hit) {
+
+                const bool hasEntryFace =
+                    targetBlock.faceNormal.x != 0 ||
+                    targetBlock.faceNormal.y != 0 ||
+                    targetBlock.faceNormal.z != 0;
+
+                // Don't break a block when the ray starts inside it.
+                if (hasEntryFace) {
+
+                    const bool broken = chunkManager.SetBlock(
+                        targetBlock.blockPosition,
+                        BlockType::Air
+                    );
+
+                    if (broken) {
+                        LOG_DEBUG(
+                            "Block broken at " +
+                            std::to_string(targetBlock.blockPosition.x) + ", " +
+                            std::to_string(targetBlock.blockPosition.y) + ", " +
+                            std::to_string(targetBlock.blockPosition.z)
+                        );
+
+                        // Hide the old selection immediately.
+                        targetBlock.status = RaycastStatus::Miss;
+                    }
+                }
+            }
+
+            // 3. Draw the selection outline.
+            if (highlightInitialized) {
+                blockHighlight.Render(
+                    targetBlock,
+                    camera,
+                    blockOutlineShader
+                );
+            }
+        }
         if (activeQueryIndex >= 0) {
             glEndQuery(GL_TIME_ELAPSED);
             gpuQueryPending[static_cast<std::size_t>(activeQueryIndex)] = true;
@@ -359,6 +436,16 @@ int main() {
 
     glDeleteQueries(static_cast<GLsizei>(GPU_QUERY_COUNT), gpuQueries.data());
     if (overlayInitialized) DebugOverlay::Shutdown();
+    
+    blockHighlight.Shutdown();
+
+    glDeleteQueries(
+        static_cast<GLsizei>(GPU_QUERY_COUNT),
+        gpuQueries.data()
+    );
+
+    if (overlayInitialized) DebugOverlay::Shutdown();
+
     } // Destroy ChunkManager, Shader and Texture while the OpenGL context is still alive.
 
     LOG_INFO("Application shutting down");

@@ -1,6 +1,7 @@
 #pragma once
 #include <atomic>
 #include <memory>
+#include <shared_mutex>
 #include "Camera.hpp"
 #include "ChunkMesh.hpp"
 #include "BlockType.hpp"
@@ -75,6 +76,7 @@ public:
     ChunkState GetChunkState() const { return state_.load(std::memory_order_acquire); }
     BlockType GetBlock(int x, int y, int z) const; 
     void SetBlock(int x, int y, int z, BlockType type); 
+    bool TrySetBlock(int x, int y, int z, BlockType type);
     void MarkDirty(){ state_.store(ChunkState::Dirty, std::memory_order_release); };
     AABB GetBoundingBox() const;
     int GetSurfaceHeight(int worldX, int worldZ) const;
@@ -83,6 +85,7 @@ public:
 private:
     ChunkCoord chunkCoord_;
     std::atomic<ChunkState> state_{ ChunkState::Empty };
+    mutable std::shared_mutex blockMutex_;
 
     // BlockType blocks_[CHUNK_SIZE][CHUNK_HEIGHT][CHUNK_SIZE] = { BlockType::Dirt };
     // heap-allocated so Chunk is cheap to store in unordered_map and future moves

@@ -44,6 +44,7 @@ add_executable(cubica
     src/Meshing/NaiveMesher.cpp
     src/Player.cpp
     src/CharacterController.cpp
+    src/BlockRaycaster.cpp
 
     # Performance overlay
     src/PerformanceMetrics.cpp
@@ -56,6 +57,7 @@ add_executable(cubica
     ${IMGUI_DIR}/imgui_widgets.cpp
     ${IMGUI_DIR}/backends/imgui_impl_glfw.cpp
     ${IMGUI_DIR}/backends/imgui_impl_opengl3.cpp
+    src/BlockHighlight.cpp
 )
 
 target_include_directories(cubica PRIVATE

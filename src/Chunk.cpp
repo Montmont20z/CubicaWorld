@@ -84,23 +84,25 @@ void Chunk::Generate(const TerrainGenerator& generator){
     // 2d Sin wave terrain
     // int surfaceY = static_cast<int>(std::sin(z * 0.2f) * 8.0f) + static_cast<int>(std::sin(x * 0.2f) * 8.0f) + SURFACE_Y;
     // BlockAt(x,surfaceY, z) = BlockType::Grass;
+     {
+        std::unique_lock lock(blockMutex_);
+        for (int x = 0; x < CHUNK_SIZE; ++x) {
+            for (int z = 0; z < CHUNK_SIZE; ++z) {
+                
+                const int worldX = chunkCoord_.x * CHUNK_SIZE + x;
+                const int worldZ = chunkCoord_.z * CHUNK_SIZE + z;
+                
+                TerrainColumn column = generator.GenerateColumn(worldX, worldZ);
+                
+                // Store surface height
+                surfaceHeight_[x][z] = column.surfaceY;
 
-    for (int x = 0; x < CHUNK_SIZE; ++x) {
-        for (int z = 0; z < CHUNK_SIZE; ++z) {
-            
-            const int worldX = chunkCoord_.x * CHUNK_SIZE + x;
-            const int worldZ = chunkCoord_.z * CHUNK_SIZE + z;
-            
-            TerrainColumn column = generator.GenerateColumn(worldX, worldZ);
-            
-            // Store surface height
-            surfaceHeight_[x][z] = column.surfaceY;
-
-            // fill up blocks in Current Chunk with Terrain Column
-            for (int y = 0; y < CHUNK_HEIGHT; ++y) {
-                BlockAt(x, y, z) = column.blocks[y];
+                // fill up blocks in Current Chunk with Terrain Column
+                for (int y = 0; y < CHUNK_HEIGHT; ++y) {
+                    BlockAt(x, y, z) = column.blocks[y];
+                }
+                
             }
-            
         }
     }
     // std::cout << "Perlin: " << glm::perlin(glm::vec2(1.5f,10.0f)) << std::endl;
@@ -193,13 +195,43 @@ void Chunk::Render(const Shader& shader, const Camera& camera) const
 BlockType Chunk::GetBlock(int x, int y, int z)const {
     if (x < 0 || x >= CHUNK_SIZE || y < 0 || y >= CHUNK_HEIGHT || z < 0 || z >= CHUNK_SIZE)
         return BlockType::Air;
+    std::shared_lock lock(blockMutex_);
     return BlockAt(x, y, z);
 }
 
 void Chunk::SetBlock(int x, int y, int z, BlockType type) {
-    if (x < 0 || x >= CHUNK_SIZE || y < 0 || y >= CHUNK_HEIGHT || z < 0 || z >= CHUNK_SIZE) return;
+    TrySetBlock(x, y, z, type);
+}
+
+bool Chunk::TrySetBlock(
+    int x,
+    int y,
+    int z,
+    BlockType type
+) {
+    if (x < 0 || x >= CHUNK_SIZE ||
+        y < 0 || y >= CHUNK_HEIGHT ||
+        z < 0 || z >= CHUNK_SIZE) {
+        return false;
+    }
+    
+    std::unique_lock lock(blockMutex_);
+    
+    // Do not modify a chunk whose generation is incomplete.
+    if (GetChunkState() == ChunkState::Empty)
+        return false;
+
+    if (BlockAt(x, y, z) == type)
+        return true;
+
     BlockAt(x, y, z) = type;
+
+    // A worker currently meshing this chunk will fail its
+    // Meshing -> MeshReady CAS and leave it Dirty.
     MarkDirty();
+
+    return true;
+
 }
 
 AABB Chunk::GetBoundingBox() const {

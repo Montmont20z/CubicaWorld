@@ -50,6 +50,7 @@ public:
     void SetFrustumCullingEnabled(bool enabled) noexcept { frustumCullingEnabled_ = enabled; }
     void SetHorizonCullingEnabled(bool enabled) noexcept { horizonCullingEnabled_ = enabled; }
     BlockQueryResult QueryBlock(const glm::ivec3& worldPosition) const;
+    bool SetBlock( const glm::ivec3& worldPosition, BlockType type);
 
 private:
     struct WorkItem {
@@ -72,6 +73,10 @@ private:
     bool CanMesh(ChunkCoord c) const;
     bool TryGatherReadyNeighbors(ChunkCoord c, ChunkNeighbors& out) const;
     std::shared_ptr<const Chunk> GetChunkUnlocked(ChunkCoord coord) const;
+    std::shared_ptr<Chunk> GetMutableChunk(ChunkCoord coord) const;
+    std::shared_ptr<Chunk> GetMutableChunkUnlocked(
+        ChunkCoord coord
+    ) const;
 
     std::vector<Chunk*> pendingDeletes_;
     std::mutex deleteMutex_;

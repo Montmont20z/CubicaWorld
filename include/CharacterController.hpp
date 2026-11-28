@@ -38,7 +38,7 @@ private:
     static constexpr float WALK_SPEED = 10.0f;
     static constexpr float SPRINT_SPEED = 20.0f;
 
-    static constexpr float GRAVITY = 14.0f;
+    static constexpr float GRAVITY = 24.0f;
     static constexpr float JUMP_SPEED = 8.5f;
     static constexpr float TERMINAL_VELOCITY = 55.0f;    
 
