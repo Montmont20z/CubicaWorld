@@ -368,7 +368,7 @@ int main() {
         if (gameMode == GameMode::Survival && !showDebugOverlay) {
 
             // 1. Cast from the player's eye position.
-            constexpr float BLOCK_REACH = 5.0f;
+            constexpr float BLOCK_REACH = 15.0f;
 
             targetBlock = BlockRaycaster::Cast(
                 camera.GetPosition(),

@@ -110,9 +110,33 @@ void Chunk::Generate(const TerrainGenerator& generator){
 }
 
 bool Chunk::TryBeginMesh() {
+    bool expectedInProgress = false;
+
+    // Only one meshing job can own this chunk at a time.
+    if (!meshInProgress_.compare_exchange_strong(
+        expectedInProgress,
+        true,
+        std::memory_order_acq_rel
+    )) {
+        return false;
+    }
+
     ChunkState state = GetChunkState();
-    if (state != ChunkState::Generated && state != ChunkState::Dirty) return false;
-    return state_.compare_exchange_strong(state, ChunkState::Meshing, std::memory_order_acq_rel);
+
+    while (state == ChunkState::Generated ||
+           state == ChunkState::Dirty) {
+
+        if (state_.compare_exchange_weak(
+            state,
+            ChunkState::Meshing,
+            std::memory_order_acq_rel
+        )) {
+            return true;
+        }
+    }
+
+    meshInProgress_.store(false, std::memory_order_release);
+    return false;
 }
 
 void Chunk::BuildMesh(const ChunkNeighbors& neighbors) {
@@ -163,6 +187,9 @@ void Chunk::BuildMesh(const ChunkNeighbors& neighbors) {
     pendingMesh_ = std::move(data);
     auto expected = ChunkState::Meshing;
     state_.compare_exchange_strong(expected, ChunkState::MeshReady, std::memory_order_acq_rel); // If it fails, someone set Dirty mid-build. Leave it alone; next frame remeshes.
+
+    // Release ownership only after pendingMesh_ and state are settled.
+    meshInProgress_.store(false, std::memory_order_release);
 }
 
  

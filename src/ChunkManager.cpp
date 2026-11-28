@@ -397,7 +397,7 @@ void ChunkManager::UpdateSingleThreaded(const glm::vec3& cameraPos,const Shader&
 
     // 3. Remesh Dirty chunks
     for (auto& [coord, chunk ]: chunks_){
-       if (chunk->GetChunkState() == ChunkState::Dirty){
+       if (chunk->GetChunkState() == ChunkState::Dirty && chunk->TryBeginMesh()){
            auto stageStart = Clock::now();
            chunk->BuildMesh(GatherNeighbors(coord));
            PerformanceMetrics::Instance().RecordMeshBuild(ElapsedMs(stageStart));

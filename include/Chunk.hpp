@@ -86,6 +86,7 @@ private:
     ChunkCoord chunkCoord_;
     std::atomic<ChunkState> state_{ ChunkState::Empty };
     mutable std::shared_mutex blockMutex_;
+    std::atomic<bool> meshInProgress_{false};
 
     // BlockType blocks_[CHUNK_SIZE][CHUNK_HEIGHT][CHUNK_SIZE] = { BlockType::Dirt };
     // heap-allocated so Chunk is cheap to store in unordered_map and future moves

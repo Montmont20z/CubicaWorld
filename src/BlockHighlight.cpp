@@ -10,15 +10,17 @@ bool BlockHighlight::Initialize() {
 
     // Slightly expand the outline to reduce z-fighting.
     constexpr std::array<float, 24> vertices = {
-        -e,     -e,     -e,
-         1 + e, -e,     -e,
-         1 + e,  1 + e, -e,
-        -e,      1 + e, -e,
+        // Bottom
+        -0.5f-e, -e, -0.5f-e,
+         0.5f+e, -e, -0.5f-e,
+         0.5f+e, -e,  0.5f+e,
+        -0.5f-e, -e,  0.5f+e,
 
-        -e,     -e,      1 + e,
-         1 + e, -e,      1 + e,
-         1 + e,  1 + e,  1 + e,
-        -e,      1 + e,  1 + e
+        // Top
+        -0.5f-e, 1.0f+e, -0.5f-e,
+         0.5f+e, 1.0f+e, -0.5f-e,
+         0.5f+e, 1.0f+e,  0.5f+e,
+        -0.5f-e, 1.0f+e,  0.5f+e
     };
 
     constexpr std::array<unsigned int, 24> indices = {

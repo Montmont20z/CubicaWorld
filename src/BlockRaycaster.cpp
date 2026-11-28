@@ -19,7 +19,11 @@ BlockRaycastResult BlockRaycaster::Cast(
     const glm::vec3 dir = glm::normalize(direction);
 
     // Initial voxel.
-    glm::ivec3 voxel = glm::ivec3(glm::floor(origin));
+    // Convert world position into the voxel grid's coordinate space.
+    // X and Z blocks are centred on integer coordinates.
+    const glm::vec3 gridOrigin = origin + glm::vec3(0.5f, 0.0f, 0.5f);
+
+    glm::ivec3 voxel = glm::ivec3(glm::floor(gridOrigin));
 
     // Direction of traversal for each axis.
     glm::ivec3 step(
@@ -55,12 +59,12 @@ BlockRaycastResult BlockRaycaster::Cast(
     for (int axis = 0; axis < 3; ++axis) {
         if (step[axis] > 0) {
             tMax[axis] =
-                (static_cast<float>(voxel[axis] + 1) - origin[axis])
+                (static_cast<float>(voxel[axis] + 1) - gridOrigin[axis])
                 / dir[axis];
         }
         else if (step[axis] < 0) {
             tMax[axis] =
-                (origin[axis] - static_cast<float>(voxel[axis]))
+                (gridOrigin[axis] - static_cast<float>(voxel[axis]))
                 / -dir[axis];
         }
         else {
