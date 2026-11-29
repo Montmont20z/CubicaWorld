@@ -30,3 +30,14 @@ imgui.ini
 
 # Cache
 .cache/
+
+# External dependency build artifacts (keep pre-built binaries)
+external/glfw-windows/glfw-3.4/build*/
+external/glfw-windows/glfw-3.4/src/*.c
+external/glfw-windows/glfw-3.4/src/*.h
+external/glfw-windows/glfw-3.4/tests/
+external/glfw-windows/glfw-3.4/CMake/
+external/glfw-windows/glfw-3.4/*.txt
+external/glfw-windows/glfw-3.4/*.md
+external/glfw-windows/glfw-3.4/LICENSE*
+

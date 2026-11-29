@@ -7,9 +7,27 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-find_package(OpenGL REQUIRED)
-find_package(glfw3 CONFIG REQUIRED)
+# Use pre-built Windows GLFW when cross-compiling, otherwise use system package
+if(CMAKE_TOOLCHAIN_FILE MATCHES "mingw")
+    set(GLFW_WINDOWS_DIR "${CMAKE_SOURCE_DIR}/external/glfw-windows")
+    add_library(glfw STATIC IMPORTED GLOBAL)
+    set_target_properties(glfw PROPERTIES
+        IMPORTED_LOCATION "${GLFW_WINDOWS_DIR}/lib/libglfw3.a"
+        INTERFACE_INCLUDE_DIRECTORIES "${GLFW_WINDOWS_DIR}/include"
+        INTERFACE_COMPILE_DEFINITIONS "GLFW_INCLUDE_NONE"
+    )
+else()
+    find_package(glfw3 CONFIG REQUIRED)
+endif()
+
 find_package(glm CONFIG REQUIRED)
+
+# Windows needs explicit OpenGL32 linking and bundled glm
+if(CMAKE_TOOLCHAIN_FILE MATCHES "mingw")
+    find_package(OpenGL REQUIRED)
+    # Use bundled glm headers for cross-compilation
+    set(GLM_BUNDLED_DIR "${CMAKE_SOURCE_DIR}/external/glm")
+endif()
 
 # GLAD
 add_library(glad STATIC src/third_party/glad.c)
@@ -18,9 +36,6 @@ target_include_directories(glad PUBLIC ${CMAKE_SOURCE_DIR}/include)
 # STB
 add_library(stb INTERFACE)
 target_include_directories(stb INTERFACE ${CMAKE_SOURCE_DIR}/include)
-
-add_library(glm INTERFACE)
-target_include_directories(glm INTERFACE ${CMAKE_SOURCE_DIR}/include)
 
 # Dear ImGui must be present at external/imgui.
 set(IMGUI_DIR "${CMAKE_SOURCE_DIR}/external/imgui")
@@ -72,8 +87,19 @@ target_link_libraries(cubica
     glfw
     OpenGL::GL
     stb
-    glm
 )
+
+# Windows-specific libraries for MinGW cross-compilation
+if(WIN32)
+    target_link_libraries(cubica PRIVATE opengl32 gdi32 shell32 user32 advapi32)
+endif()
+
+# Use bundled glm headers for cross-compilation (glm is header-only)
+if(CMAKE_TOOLCHAIN_FILE MATCHES "mingw")
+    target_include_directories(cubica PRIVATE ${GLM_BUNDLED_DIR})
+else()
+    target_link_libraries(cubica PRIVATE glm)
+endif()
 
 # Enable debug features only in Debug configuration
 target_compile_definitions(cubica PRIVATE
