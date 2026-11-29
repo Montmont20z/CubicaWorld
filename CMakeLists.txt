@@ -115,6 +115,11 @@ if(WIN32)
     target_link_libraries(cubica PRIVATE opengl32 gdi32 shell32 user32 advapi32)
 endif()
 
+# Static linking for cross-compilation (Windows)
+if(CMAKE_TOOLCHAIN_FILE MATCHES "mingw")
+    target_link_options(cubica PRIVATE -static-libgcc -static-libstdc++)
+endif()
+
 # Enable debug features only in Debug configuration
 target_compile_definitions(cubica PRIVATE
     $<$<CONFIG:Debug>:DEBUG_MODE>
@@ -153,7 +158,7 @@ if(CMAKE_TOOLCHAIN_FILE MATCHES "mingw")
         COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/package/assets
         COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/assets ${CMAKE_BINARY_DIR}/package/assets
         COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/README-Windows.md ${CMAKE_BINARY_DIR}/package/
-        COMMAND zip -r ${CMAKE_BINARY_DIR}/cubica-windows-x86_64.zip -C ${CMAKE_BINARY_DIR}/package .
+        COMMAND ${CMAKE_COMMAND} -E chdir ${CMAKE_BINARY_DIR}/package zip -r ../cubica-windows-x86_64.zip .
         COMMAND ${CMAKE_COMMAND} -E echo "Windows package created: ${CMAKE_BINARY_DIR}/cubica-windows-x86_64.zip"
         DEPENDS cubica
         COMMENT "Creating Windows release package"
