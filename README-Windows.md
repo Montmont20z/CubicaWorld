@@ -45,6 +45,29 @@ cmake .. \
 make -j$(nproc)
 ```
 
+## Running
+
+### On Linux (using Wine)
+
+```bash
+# Run the built executable with Wine
+wine build/windows/cubica.exe
+
+# Or run the packaged version
+cd build/windows/package
+wine cubica.exe
+```
+
+### On Windows
+
+Copy the release package to a Windows machine and run:
+
+```cmd
+cubica.exe
+```
+
+Or double-click `cubica.exe` in File Explorer.
+
 ## Distribution
 
 ### Create a Release Package
