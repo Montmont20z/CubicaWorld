@@ -143,7 +143,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     )
 endif()
 
-# Create Windows release package (tar.gz)
+# Create Windows release package (zip)
 if(CMAKE_TOOLCHAIN_FILE MATCHES "mingw")
     add_custom_target(package
         COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/package
@@ -153,8 +153,8 @@ if(CMAKE_TOOLCHAIN_FILE MATCHES "mingw")
         COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/package/assets
         COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/assets ${CMAKE_BINARY_DIR}/package/assets
         COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/README-Windows.md ${CMAKE_BINARY_DIR}/package/
-        COMMAND tar czf ${CMAKE_BINARY_DIR}/cubica-windows-x86_64.tar.gz -C ${CMAKE_BINARY_DIR}/package .
-        COMMAND ${CMAKE_COMMAND} -E echo "Windows package created: ${CMAKE_BINARY_DIR}/cubica-windows-x86_64.tar.gz"
+        COMMAND zip -r ${CMAKE_BINARY_DIR}/cubica-windows-x86_64.zip -C ${CMAKE_BINARY_DIR}/package .
+        COMMAND ${CMAKE_COMMAND} -E echo "Windows package created: ${CMAKE_BINARY_DIR}/cubica-windows-x86_64.zip"
         DEPENDS cubica
         COMMENT "Creating Windows release package"
         VERBATIM

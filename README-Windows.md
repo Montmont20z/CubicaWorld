@@ -55,7 +55,7 @@ cmake --preset windows
 cmake --build --preset windows --target package
 ```
 
-This creates `build/windows/cubica-windows-x86_64.tar.gz` containing:
+This creates `build/windows/cubica-windows-x86_64.zip` containing:
 - `cubica.exe`
 - `shaders/`
 - `assets/`
