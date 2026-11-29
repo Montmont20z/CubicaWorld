@@ -36,12 +36,6 @@ A C++20/OpenGL 4.3 voxel engine built around three core optimisation challenges:
 | **Mouse** | Look around (free-look camera) |
 | **F3** | Toggle debug overlay (FPS, chunk stats, culling, mesh metrics) |
 | **F1** | Toggle mouse capture (pointer lock) |
-| **1** | Switch meshing mode to Naive |
-| **2** | Switch meshing mode to NaiveCulled (MeshNaive with per-face neighbour culling) |
-| **3** | Switch meshing mode to Greedy |
-| **+** | Increase view distance |
-| **-** | Decrease view distance |
-| **R** | Regenerate terrain (new random seed) |
 
 ---
 
@@ -388,10 +382,7 @@ CubicaWorld/
 ```
 
 ---
-
-## Benchmark Template
-
-Fill in measured values below for your specific hardware. The template is pre-populated with the reference machine specs.
+## Performance Benchmarks
 
 ### Reference Machine
 
@@ -403,30 +394,79 @@ Fill in measured values below for your specific hardware. The template is pre-po
 | RAM | 32 GB DDR5-6000 |
 | Storage | 2 TB WD Green SN350 NVMe SSD |
 
-### Benchmark Results
+### Default Configuration
 
-| Metric | Value | Notes |
-|---|---|---|
-| FPS (average) | -- | 16-chunk view, greedy meshing |
-| FPS (1% low) | -- | 1% low |
-| Draw calls | -- | Per-frame count |
-| Triangles drawn | -- | Total per frame |
-| Vertices submitted | -- | Total per frame |
-| Chunks rendered | -- | Actually drawn in the frame (visible + uploaded + drawn) |
-| Chunks culled (frustum) | -- | Rejected by frustum test |
-| Chunks culled (horizon) | -- | Rejected by skyline test |
-| Mesh build time (avg) | -- | CPU worker thread ms per chunk |
-| Mesh build time (P95) | -- | CPU worker thread ms per chunk |
-| Upload time (avg) | -- | CPU ms for GPU upload submission |
-| GPU buffer allocation (tracked) | -- | Total MiB from mesh upload deltas |
-| Frame time (avg) | -- | CPU ms |
-| Frame time (P95) | -- | CPU ms |
-| Worker threads | -- | Thread pool size |
+Benchmarks were captured during steady-state rendering with a stationary player at the world origin, after the world had been generated or mostly loaded.
 
-### How to Measure
+| Setting | Value |
+|---|---|
+| View distance | 16 chunks |
+| Mesher | Greedy |
+| Worker threads | 10 |
+| Frustum culling | Enabled |
+| Horizon culling | Disabled |
 
-1. Run the engine with `CMAKE_BUILD_TYPE=Release`.
-2. Press **F3** to enable the debug overlay.
-3. Walk to a representative location and let the world fully stream in.
-4. Record the metrics from the overlay into the table above.
-5. Repeat for different meshing modes (press **1**, **2**, **3**) and view distances (**+** / **-**) to compare.
+| Metric | Result |
+|---|---:|
+| Average FPS | **3,246 FPS** |
+| 5% low FPS | **2,824 FPS** |
+| Average / P95 frame time | 0.308 / 0.354 ms |
+| Draw calls / chunks rendered | 267 |
+| Frustum-culled chunks | 887 |
+| Terrain generation time (average) | 0.16 ms |
+| Mesh build time (average / P95) | 5.66 / 6.53 ms per chunk |
+| Average mesh queue wait | 279 ms |
+| GPU mesh buffer memory | 38.40 MiB |
+| Last reported single-chunk mesh | 176 quads / 376 triangles |
+
+### Single-threaded vs. Multithreaded
+
+The following compares the default multithreaded capture against a separate single-threaded capture at view distance 16.
+
+| Metric | Multithreaded (10 workers) | Single-threaded (0 workers) | Single vs. Multi |
+|---|---:|---:|---:|
+| Mesh build time (average) | 5.66 ms | 3.594 ms | **−36.5%** |
+| Mesh build time (P95) | 6.53 ms | 3.857 ms | **−40.9%** |
+| Frame time (average) | 0.308 ms | 0.370 ms | **+20.1%** |
+| Frame time (P95) | 0.354 ms | 0.425 ms | **+20.1%** |
+| Chunks rendered | 267 | 226 | −15.4% |
+| GPU mesh buffer memory | 38.40 MiB | 36.98 MiB | −3.7% |
+| Average queue wait | 279 ms | 0 ms | No worker queue |
+
+*Percentage change = (Single-threaded − Multithreaded) / Multithreaded × 100.*
+
+The single-threaded capture recorded lower per-chunk mesh build times, but also rendered fewer chunks. The multithreaded capture had lower frame times despite its larger rendering workload.
+
+These results illustrate the distinction between mesh generation cost and rendering performance. They are observational comparisons rather than a controlled measurement isolating the effect of threading.
+
+### Key Findings
+
+**1. Greedy Meshing**
+
+At view distance 8, greedy meshing reduced frame time from 4.270 ms to 0.267 ms (~16× faster). Geometry dropped from 122,754 to 331 quads, while GPU memory usage decreased from 4,520.97 MiB to 11.43 MiB.
+
+The naive implementation had hidden-face filtering disabled, so this comparison demonstrates the combined benefit of hidden-face removal and greedy meshing rather than greedy merging alone.
+
+**2. View Distance Scaling**
+
+Increasing view distance from 8 to 24 chunks increased average frame time from 0.267 ms to 0.507 ms (~1.9×). Rendered chunks increased from 64 to 488, while GPU mesh memory grew from 11.43 to 74.95 MiB.
+
+**3. Horizon Culling: An Optimization That Wasn't**
+
+The current horizon-culling implementation required **3.89 ms** for its culling stage but rejected only 41 of 226 candidate chunks (~18.1%).
+
+The computational cost was disproportionate to the amount of rendering work eliminated. For our current architecture and workload, the overhead makes horizon culling a net-negative optimization.
+
+Consequently, horizon culling remains disabled by default.
+
+### Conclusion
+
+These benchmarks demonstrate that adding more optimization techniques does not necessarily result in better performance.
+
+Horizon culling is a good example: although it reduces the number of chunks submitted for rendering, its CPU overhead significantly outweighs the potential rendering savings in our current design. The theoretically useful optimization becomes a practical performance regression.
+
+This reinforces an important engineering principle: **optimization should be driven by measured bottlenecks, not by the number of optimization techniques implemented.** An optimization must justify its computational and architectural overhead through measurable improvements in the target workload.
+
+For CubicaWorld, greedy meshing and frustum culling provide an effective balance between rendering efficiency and CPU overhead. Horizon culling, despite its theoretical benefits, is not a suitable optimization strategy for the current design.
+
+*Benchmark results represent a specific hardware configuration and test scene. FPS figures are derived from measured frame times and should not be interpreted as guaranteed gameplay performance.*

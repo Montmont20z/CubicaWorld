@@ -8,8 +8,16 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # Use system packages for native builds
-find_package(glm CONFIG REQUIRED)
+find_path(GLM_INCLUDE_DIR glm/glm.hpp)
+if(NOT GLM_INCLUDE_DIR)
+    message(FATAL_ERROR "GLM headers not found. Install libglm-dev or enable FetchContent.")
+endif()
 find_package(OpenGL REQUIRED)
+
+# Create interface library for GLM (header-only)
+add_library(glm INTERFACE)
+target_include_directories(glm INTERFACE ${GLM_INCLUDE_DIR})
+target_compile_definitions(glm INTERFACE GLM_ENABLE_EXPERIMENTAL)
 
 # Cross-compilation: Build GLFW and GLM from source for Windows
 if(CMAKE_TOOLCHAIN_FILE MATCHES "mingw")
@@ -41,10 +49,9 @@ if(CMAKE_TOOLCHAIN_FILE MATCHES "mingw")
         FetchContent_Populate(glm)
     endif()
     
-    # Create an interface library for GLM
-    add_library(glm INTERFACE)
+    # Override GLM with FetchContent version
+    set_target_properties(glm PROPERTIES INTERFACE_COMPILE_DEFINITIONS "GLM_ENABLE_EXPERIMENTAL")
     target_include_directories(glm INTERFACE ${glm_SOURCE_DIR})
-    target_compile_definitions(glm INTERFACE GLM_ENABLE_EXPERIMENTAL)
 else()
     find_package(glfw3 CONFIG REQUIRED)
 endif()
