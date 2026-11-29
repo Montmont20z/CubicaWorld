@@ -7,26 +7,46 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-# Use pre-built Windows GLFW when cross-compiling, otherwise use system package
+# Use system packages for native builds
+find_package(glm CONFIG REQUIRED)
+find_package(OpenGL REQUIRED)
+
+# Cross-compilation: Build GLFW and GLM from source for Windows
 if(CMAKE_TOOLCHAIN_FILE MATCHES "mingw")
-    set(GLFW_WINDOWS_DIR "${CMAKE_SOURCE_DIR}/external/glfw-windows")
-    add_library(glfw STATIC IMPORTED GLOBAL)
-    set_target_properties(glfw PROPERTIES
-        IMPORTED_LOCATION "${GLFW_WINDOWS_DIR}/lib/libglfw3.a"
-        INTERFACE_INCLUDE_DIRECTORIES "${GLFW_WINDOWS_DIR}/include"
-        INTERFACE_COMPILE_DEFINITIONS "GLFW_INCLUDE_NONE"
+    # Download and build GLFW for Windows
+    include(FetchContent)
+    FetchContent_Declare(
+        glfw
+        GIT_REPOSITORY https://github.com/glfw/glfw.git
+        GIT_TAG 3.4
     )
+    FetchContent_GetProperties(glfw)
+    if(NOT glfw_POPULATED)
+        FetchContent_Populate(glfw)
+        set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+        set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+        set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+        set(GLFW_INSTALL ON CACHE BOOL "" FORCE)
+        add_subdirectory(${glfw_SOURCE_DIR} ${glfw_BINARY_DIR})
+    endif()
+    
+    # Download GLM (header-only library)
+    FetchContent_Declare(
+        glm
+        GIT_REPOSITORY https://github.com/g-truc/glm.git
+        GIT_TAG 1.0.1
+    )
+    FetchContent_GetProperties(glm)
+    if(NOT glm_POPULATED)
+        FetchContent_Populate(glm)
+    endif()
+    
+    # Create an interface library for GLM
+    add_library(glm INTERFACE)
+    target_include_directories(glm INTERFACE ${glm_SOURCE_DIR})
+    target_compile_definitions(glm INTERFACE GLM_ENABLE_EXPERIMENTAL)
 else()
     find_package(glfw3 CONFIG REQUIRED)
-endif()
-
-find_package(glm CONFIG REQUIRED)
-
-# Windows needs explicit OpenGL32 linking and bundled glm
-if(CMAKE_TOOLCHAIN_FILE MATCHES "mingw")
-    find_package(OpenGL REQUIRED)
-    # Use bundled glm headers for cross-compilation
-    set(GLM_BUNDLED_DIR "${CMAKE_SOURCE_DIR}/external/glm")
 endif()
 
 # GLAD
@@ -87,18 +107,12 @@ target_link_libraries(cubica
     glfw
     OpenGL::GL
     stb
+    glm
 )
 
-# Windows-specific libraries for MinGW cross-compilation
+# Windows-specific libraries
 if(WIN32)
     target_link_libraries(cubica PRIVATE opengl32 gdi32 shell32 user32 advapi32)
-endif()
-
-# Use bundled glm headers for cross-compilation (glm is header-only)
-if(CMAKE_TOOLCHAIN_FILE MATCHES "mingw")
-    target_include_directories(cubica PRIVATE ${GLM_BUNDLED_DIR})
-else()
-    target_link_libraries(cubica PRIVATE glm)
 endif()
 
 # Enable debug features only in Debug configuration
@@ -126,5 +140,23 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     )
     target_link_options(cubica PRIVATE
         $<$<CONFIG:Debug>:-fsanitize=address>
+    )
+endif()
+
+# Create Windows release package (tar.gz)
+if(CMAKE_TOOLCHAIN_FILE MATCHES "mingw")
+    add_custom_target(package
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/package
+        COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:cubica> ${CMAKE_BINARY_DIR}/package/
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/package/shaders
+        COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/shaders ${CMAKE_BINARY_DIR}/package/shaders
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/package/assets
+        COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/assets ${CMAKE_BINARY_DIR}/package/assets
+        COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/README-Windows.md ${CMAKE_BINARY_DIR}/package/
+        COMMAND tar czf ${CMAKE_BINARY_DIR}/cubica-windows-x86_64.tar.gz -C ${CMAKE_BINARY_DIR}/package .
+        COMMAND ${CMAKE_COMMAND} -E echo "Windows package created: ${CMAKE_BINARY_DIR}/cubica-windows-x86_64.tar.gz"
+        DEPENDS cubica
+        COMMENT "Creating Windows release package"
+        VERBATIM
     )
 endif()

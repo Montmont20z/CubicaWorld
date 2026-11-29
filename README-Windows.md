@@ -4,11 +4,22 @@ This project supports cross-compiling from Linux to Windows using MinGW-w64.
 
 ## Prerequisites
 
-```bash
-# Install MinGW-w64 cross-compiler
-sudo apt install g++-mingw-w64-x86-64 binutils-mingw-w64-x86-64
+### 1. Install MinGW-w64 cross-compiler and dependencies
 
-# (Optional) Install Wine for testing
+```bash
+sudo apt install g++-mingw-w64-x86-64 binutils-mingw-w64-x86-64 \
+    libglfw3-dev:amd64 libglm-dev libgl-dev
+```
+
+> **Note:** On Debian/Ubuntu, you may need to enable the `amd64` architecture for system packages:
+> ```bash
+> sudo dpkg --add-architecture amd64
+> sudo apt update
+> ```
+
+### 2. (Optional) Install Wine for testing
+
+```bash
 sudo apt install wine64
 ```
 
@@ -36,7 +47,25 @@ make -j$(nproc)
 
 ## Distribution
 
+### Create a Release Package
+
+```bash
+# Build and package
+cmake --preset windows
+cmake --build --preset windows --target package
+```
+
+This creates `build/windows/cubica-windows-x86_64.tar.gz` containing:
+- `cubica.exe`
+- `shaders/`
+- `assets/`
+- `README-Windows.md`
+
+### Manual Distribution
+
 Copy the following to a Windows machine:
 - `cubica.exe` (the main executable)
 - `shaders/` directory
 - `assets/` directory
+
+No additional runtime dependencies are needed — the binary is statically linked.
