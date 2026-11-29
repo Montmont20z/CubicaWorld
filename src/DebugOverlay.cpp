@@ -155,8 +155,9 @@ static void MetricRow(const char* label, double value, const char* unit) {
 }
 
 void DebugOverlay::Draw(ChunkManager& chunks, const PerformanceSnapshot& m) {
+    static bool overlayOpen = true;
     ImGui::SetNextWindowSize(ImVec2(440.0f, 720.0f), ImGuiCond_FirstUseEver);
-    if (!ImGui::Begin("CubicaWorld | Performance", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    if (!ImGui::Begin("CubicaWorld | Performance", &overlayOpen, ImGuiWindowFlags_AlwaysAutoResize)) {
         ImGui::End();
         return;
     }

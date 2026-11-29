@@ -439,13 +439,6 @@ int main() {
     
     blockHighlight.Shutdown();
 
-    glDeleteQueries(
-        static_cast<GLsizei>(GPU_QUERY_COUNT),
-        gpuQueries.data()
-    );
-
-    if (overlayInitialized) DebugOverlay::Shutdown();
-
     } // Destroy ChunkManager, Shader and Texture while the OpenGL context is still alive.
 
     LOG_INFO("Application shutting down");
