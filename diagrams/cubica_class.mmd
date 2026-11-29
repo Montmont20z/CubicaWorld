@@ -1,19 +1,49 @@
 classDiagram
-    class C_0013137037997763296514["LogLevel"]
-    class C_0013137037997763296514 {
+    class C_0016875631551870229693["BlockType"]
+    class C_0016875631551870229693 {
         <<enumeration>>
-        Debug
-        Info
-        Warning
-        Error
+        Air
+        Grass
+        Dirt
+        Stone
+        Log
+        Leaf
+        Sand
+        Water
+        Cactus
+        Flower
+        ShortGrass
+        DeadBush
     }
-    class C_0009718600809915458328["Logger"]
-    class C_0009718600809915458328 {
-        +Init(const std::string & filepath) void$
-        +Log(LogLevel level, const std::string & message, std::source_location location = std::source_location::current&lpar;&rpar;) void$
-        +Shutdown() void$
-        -file : std::ofstream
-        -mutex : std::mutex
+    class C_0012108482512647188461["AABB"]
+    class C_0012108482512647188461 {
+        +AABB() [default] void
+        +AABB(const glm::vec3 & minimum, const glm::vec3 & maximum) void
+        +Contains(const glm::vec3 & point) [const] bool
+        +GetCenter() [const] glm::vec3
+        +GetSize() [const] glm::vec3
+        +Intersects(const AABB & other) [const] bool
+        +IsValid() [const] bool
+        +Translated(const glm::vec3 & offset) [const] AABB
+        +max : glm::vec3
+        +min : glm::vec3
+    }
+    class C_0006804677347293000401["Frustum"]
+    class C_0006804677347293000401 {
+        +Frustum() [default] void
+        +Frustum(const glm::mat4 & viewProj) void
+        +IsVisible(const AABB & aabb) bool
+        -planes_ : std::array&lt;glm::vec4,6&gt;
+    }
+    class C_0004104327155540335405["Frustum::Side"]
+    class C_0004104327155540335405 {
+        <<enumeration>>
+        Left
+        Right
+        Bottom
+        Top
+        Near
+        Far
     }
     class C_0010942968540697269095["Texture"]
     class C_0010942968540697269095 {
@@ -46,19 +76,35 @@ classDiagram
     class C_0005049148943034209802["Camera"]
     class C_0005049148943034209802 {
         +Camera(int width, int height, glm::vec3 position) void
-        +ProcessInput(GLFWwindow * window) void
+        +GetCameraMatrix() [const] const glm::mat4 &
+        +GetFront() [const] const glm::vec3 &
+        +GetFrustum() [const] Frustum
+        +GetPosition() [const] const glm::vec3 &
+        +GetRight() [const] const glm::vec3 &
+        +GetUp() [const] const glm::vec3 &
+        +GetWorldUp() [const] const glm::vec3 &
+        +ProcessMouseLook(GLFWwindow * window, bool enabled) void
+        +SetMouseSensitivity(float sensitivity) void
+        +SetPosition(const glm::vec3 & position) void
         +SetUniformMatrix(const Shader & shader, const std::string & uniform) [const] void
         +SetViewportSize(int width, int height) void
+        -UpdateCameraVectors() void
         +UpdateMatrix(float FOVdeg, float nearPlane, float farPlane) void
-        +Front : glm::vec3
-        +MouseSensitivity : float
-        +MoveSpeed : float
-        +Position : glm::vec3
-        +ScreenHeight : int
-        +ScreenWidth : int
-        +Up : glm::vec3
         -cameraMatrix_ : glm::mat4
-        -isFirstClick_ : bool
+        -firstMouse_ : bool
+        -front_ : glm::vec3
+        -lastMouseX_ : double
+        -lastMouseY_ : double
+        -mouseSensitivity_ : float
+        -moveSpeed_ : float
+        -pitch_ : float
+        -position_ : glm::vec3
+        -right_ : glm::vec3
+        -screenHeight_ : int
+        -screenWidth_ : int
+        -up_ : glm::vec3
+        -worldUp_ : glm::vec3
+        -yaw_ : float
     }
     class C_0005533647331416267481["VAO"]
     class C_0005533647331416267481 {
@@ -128,29 +174,17 @@ classDiagram
         +ChunkMesh(ChunkMesh &&) [default] void
         +operator=(const ChunkMesh &) ChunkMesh &
         +operator=(ChunkMesh &&) [default] ChunkMesh &
+        +BufferBytes() [const] std::uint64_t
         +Draw() [const] void
         +IndexCount() [const] GLuint
         +Upload(MeshData && data) void
+        +VertexCount() [const] GLuint
         -ebo_ : std::unique_ptr&lt;EBO&gt;
+        -gpuMemoryLease_ : std::shared_ptr&lt;GpuMemoryLease&gt;
         -indexCount_ : GLuint
         -vao_ : VAO
         -vbo_ : std::unique_ptr&lt;VBO&lt;ChunkVertex&gt;&gt;
-    }
-    class C_0016875631551870229693["BlockType"]
-    class C_0016875631551870229693 {
-        <<enumeration>>
-        Air
-        Grass
-        Dirt
-        Stone
-        Log
-        Leaf
-        Sand
-        Water
-        Cactus
-        Flower
-        ShortGrass
-        DeadBush
+        -vertexCount_ : GLuint
     }
     class C_0000310873427179874210["Biome"]
     class C_0000310873427179874210 {
@@ -192,6 +226,7 @@ classDiagram
         <<enumeration>>
         Empty
         Generated
+        Meshing
         MeshReady
         Uploaded
         Dirty
@@ -211,46 +246,61 @@ classDiagram
         +BuildMesh(const ChunkNeighbors & neighbors = &lbrace;&rbrace;) void
         +Generate(const TerrainGenerator & generator) void
         +GetBlock(int x, int y, int z) [const] BlockType
+        +GetBoundingBox() [const] AABB
         +GetChunkCoord() [const] ChunkCoord
         +GetChunkState() [const] ChunkState
+        +GetSurfaceHeight(int worldX, int worldZ) [const] int
         +MarkDirty() void
         +Render(const Shader & shader, const Camera & camera) [const] void
         +SetBlock(int x, int y, int z, BlockType type) void
+        +TryBeginMesh() bool
+        +TrySetBlock(int x, int y, int z, BlockType type) bool
         +UploadIfReady() void
+        -blockMutex_ : std::shared_mutex
         -blocks_ : std::unique_ptr&lt;BlockType[]&gt;
         -chunkCoord_ : ChunkCoord
         -chunkMesh_ : ChunkMesh
+        -meshInProgress_ : std::atomic&lt;bool&gt;
         -pendingMesh_ : MeshData
         -state_ : std::atomic&lt;ChunkState&gt;
+        -surfaceHeight_ : int[16][16]
     }
-    class C_0009584862300044083326["ChunkManager"]
-    class C_0009584862300044083326 {
-        +ChunkManager(int viewDistance = 8, bool isSingleThreaded = false) void
-        +~ChunkManager() void
-        -DrainPendingDeletes() void
-        +EnqueueWork(std::function&lt;void &lpar;&rpar;&gt; fn) void
-        +GatherNeighbors(ChunkCoord coord) [const] ChunkNeighbors
-        +GetChunk(ChunkCoord coord) [const] std::shared_ptr&lt;const Chunk&gt;
-        -MakeChunk(ChunkCoord coord) std::shared_ptr&lt;Chunk&gt;
-        +Update(const glm::vec3 & cameraPos, const Shader & shader, const Camera & camera) void
-        -UpdateMultiThreaded(const glm::vec3 & cameraPos, const Shader & shader, const Camera & camera) void
-        -UpdateSingleThreaded(const glm::vec3 & cameraPos, const Shader & shader, const Camera & camera) void
-        +WorkerLoop() void
-        -chunksMutex_ : std::mutex
-        -chunks_ : std::unordered_map&lt;ChunkCoord,std::shared_ptr&lt;Chunk&gt;,ChunkCoordHash&gt;
-        -deleteMutex_ : std::mutex
-        -isSingleThreaded_ : bool
-        -maxUploadsPerFrame_ : int
-        -pendingDeletes_ : std::vector&lt;Chunk *&gt;
-        -stopping_ : bool
-        -terrainGenerator_ : TerrainGenerator
-        -uploadMutex_ : std::mutex
-        -uploadQueue_ : std::queue&lt;ChunkCoord&gt;
-        -viewDistance_ : int
-        -workCV_ : std::condition_variable
-        -workMutex_ : std::mutex
-        -workQueue_ : std::queue&lt;std::function&lt;void &lpar;&rpar;&gt;&gt;
-        -workers_ : std::vector&lt;std::thread&gt;
+    class C_0000481315224169739295["meshing::BlockSampler"]
+    class C_0000481315224169739295 {
+        +BlockSampler(const Chunk & chunk, const ChunkNeighbors & neighbors) void
+        +Get(int x, int y, int z) [const] BlockType
+        +IsAir(int x, int y, int z) [const] bool
+        -chunk_ : const Chunk &
+        -nx_ : const Chunk *
+        -nz_ : const Chunk *
+        -px_ : const Chunk *
+        -pz_ : const Chunk *
+    }
+    class C_0012403729299431337039["meshing::FaceDims"]
+    class C_0012403729299431337039 {
+        +sliceCount : int
+        +uSize : int
+        +vSize : int
+    }
+    class C_0003057013662121067878["meshing::GreedyMesher"]
+    class C_0003057013662121067878 {
+        +GreedyMesher(const BlockSampler & sampler) void
+        +Build(MeshData & out) void
+        -BuildMask(Face f, int slice, const FaceDims & d) void
+        -ConsumeRect(int u, int v, int width, int height, const FaceDims & d) void
+        -EmitQuad(Face f, int slice, int u, int v, int width, int height, uint8_t tile) void
+        -ExtractRects(Face f, int slice, const FaceDims & d) void
+        -MeasureHeight(int u, int v, int width, int tile, const FaceDims & d) [const] int
+        -MeasureWidth(int u, int v, int tile, const FaceDims & d) [const] int
+        -VisibleTile(Face f, int slice, int u, int v) [const] int
+        -mask_ : std::vector&lt;int&gt;
+        -out_ : MeshData *
+        -s_ : const BlockSampler &
+    }
+    class C_0007054560371958435981["meshing::FaceDef"]
+    class C_0007054560371958435981 {
+        +face : Face
+        +verts : const ChunkVertex *
     }
     class C_0003820774179051396968["Face"]
     class C_0003820774179051396968 {
@@ -268,6 +318,318 @@ classDiagram
         +side : uint8_t
         +top : uint8_t
     }
+    class C_0015878448686437592811["ChunkMesh::GpuMemoryLease"]
+    class C_0015878448686437592811 {
+        +GpuMemoryLease(std::uint64_t byteCount) void
+        +~GpuMemoryLease() void
+        +bytes : std::uint64_t
+    }
+    class C_0001395131793179398502["MeshingMode"]
+    class C_0001395131793179398502 {
+        <<enumeration>>
+        Naive
+        NaiveCulled
+        Greedy
+    }
+    class C_0002376387892863135593["BlockQueryResult"]
+    class C_0002376387892863135593 {
+        <<enumeration>>
+        Unknown
+        Air
+        Solid
+    }
+    class C_0009584862300044083326["ChunkManager"]
+    class C_0009584862300044083326 {
+        +ChunkManager(int viewDistance = 8, bool isSingleThreaded = false) void
+        +~ChunkManager() void
+        -CanMesh(ChunkCoord c) [const] bool
+        -DrainPendingDeletes() void
+        +EnqueueWork(std::function&lt;void &lpar;&rpar;&gt; fn) void
+        +GatherNeighbors(ChunkCoord coord) [const] ChunkNeighbors
+        +GetChunk(ChunkCoord coord) [const] std::shared_ptr&lt;const Chunk&gt;
+        -GetChunkUnlocked(ChunkCoord coord) [const] std::shared_ptr&lt;const Chunk&gt;
+        -GetMutableChunk(ChunkCoord coord) [const] std::shared_ptr&lt;Chunk&gt;
+        -GetMutableChunkUnlocked(ChunkCoord coord) [const] std::shared_ptr&lt;Chunk&gt;
+        +GetViewDistance() [const] int
+        +IsFrustumCullingEnabled() [const] bool
+        +IsHorizonCullingEnabled() [const] bool
+        +IsSingleThreaded() [const] bool
+        -MakeChunk(ChunkCoord coord) std::shared_ptr&lt;Chunk&gt;
+        -PendingUploadCount() std::size_t
+        -PendingWorkCount() std::size_t
+        +QueryBlock(const glm::ivec3 & worldPosition) [const] BlockQueryResult
+        +SetBlock(const glm::ivec3 & worldPosition, BlockType type) bool
+        +SetFrustumCullingEnabled(bool enabled) void
+        +SetHorizonCullingEnabled(bool enabled) void
+        +SetViewDistance(int distance) void
+        -TryGatherReadyNeighbors(ChunkCoord c, ChunkNeighbors & out) [const] bool
+        +Update(const glm::vec3 & cameraPos, const Shader & shader, const Camera & camera) void
+        -UpdateMultiThreaded(const glm::vec3 & cameraPos, const Shader & shader, const Camera & camera) void
+        -UpdateSingleThreaded(const glm::vec3 & cameraPos, const Shader & shader, const Camera & camera) void
+        +WorkerLoop() void
+        -chunksMutex_ : std::mutex
+        -chunks_ : std::unordered_map&lt;ChunkCoord,std::shared_ptr&lt;Chunk&gt;,ChunkCoordHash&gt;
+        -deleteMutex_ : std::mutex
+        -drawnChunks_ : int
+        -frustumCullingEnabled_ : bool
+        -horizonCullingEnabled_ : bool
+        -isSingleThreaded_ : bool
+        -maxUploadsPerFrame_ : int
+        -pendingDeletes_ : std::vector&lt;Chunk *&gt;
+        -stopping_ : bool
+        -terrainGenerator_ : TerrainGenerator
+        -uploadMutex_ : std::mutex
+        -uploadQueue_ : std::queue&lt;ChunkCoord&gt;
+        -viewDistance_ : int
+        -workCV_ : std::condition_variable
+        -workMutex_ : std::mutex
+        -workQueue_ : std::queue&lt;WorkItem&gt;
+        -workers_ : std::vector&lt;std::thread&gt;
+    }
+    class C_0013098432271715204595["ChunkManager::WorkItem"]
+    class C_0013098432271715204595 {
+        +enqueuedAt : std::chrono::steady_clock::time_point
+        +fn : std::function&lt;void &lpar;&rpar;&gt;
+    }
+    class C_0003605716991605700936["Player"]
+    class C_0003605716991605700936 {
+        +Player(const glm::vec3 & spawnPosition = glm::vec3&lpar;0.0&rpar;, float width = DEFAULT_WIDTH, float height = DEFAULT_HEIGHT, float eyeHeight = DEFAULT_EYE_HEIGHT) void
+        +GetBounds() [const] AABB
+        +GetEyeHeight() [const] float
+        +GetEyePosition() [const] glm::vec3
+        +GetHeight() [const] float
+        +GetPosition() [const] const glm::vec3 &
+        +GetVelocity() [const] const glm::vec3 &
+        +GetWidth() [const] float
+        +IsGrounded() [const] bool
+        +SetGrounded(bool grounded) void
+        +SetPosition(const glm::vec3 & position) void
+        +SetVelocity(const glm::vec3 & velocity) void
+        +DEFAULT_EYE_HEIGHT : const float
+        +DEFAULT_HEIGHT : const float
+        +DEFAULT_WIDTH : const float
+        -eyeHeight_ : float
+        -grounded_ : bool
+        -height_ : float
+        -position_ : glm::vec3
+        -velocity_ : glm::vec3
+        -width_ : float
+    }
+    class C_0005509360932162773348["PlayerInput"]
+    class C_0005509360932162773348 {
+        +forward : float
+        +jumpPressed : bool
+        +right : float
+        +sprintHeld : bool
+    }
+    class C_0002390161330985470178["CharacterController"]
+    class C_0002390161330985470178 {
+        -ApplyGravity(Player & player, float deltaTime) void
+        -IsBoundsKnown(const AABB & bounds, const ChunkManager & world) [const] bool
+        -MoveAndCollide(Player & player, ChunkManager & world, float deltaTime) void
+        -MoveAxis(Player & player, const ChunkManager & world, int axis, float displacement) [const] bool
+        +Update(Player & player, const PlayerInput & input, const Camera & camera, const ChunkManager & world, float deltaTime) void
+        -GRAVITY : const float
+        -JUMP_SPEED : const float
+        -SPRINT_SPEED : const float
+        -TERMINAL_VELOCITY : const float
+        -WALK_SPEED : const float
+    }
+    class C_0013137037997763296514["LogLevel"]
+    class C_0013137037997763296514 {
+        <<enumeration>>
+        Debug
+        Info
+        Warning
+        Error
+    }
+    class C_0009718600809915458328["Logger"]
+    class C_0009718600809915458328 {
+        +Concat<Args...>(Args &&... args) std::string$
+        +Init(const std::string & filepath) void$
+        +Log(LogLevel level, const std::string & message, std::source_location location = std::source_location::current&lpar;&rpar;) void$
+        +Shutdown() void$
+        -file : std::ofstream
+        -mutex : std::mutex
+    }
+    class C_0014523967800356769932["MeshGeometryMetrics"]
+    class C_0014523967800356769932 {
+        +faceCountsValid : bool
+        +faceCullingEnabled : bool
+        +faceCullingMs : double
+        +faceStageTimingsValid : bool
+        +facesConsidered : std::uint64_t
+        +facesEmitted : std::uint64_t
+        +gpuBytes : std::uint64_t
+        +greedyMeshingEnabled : bool
+        +greedyMeshingMs : double
+        +indices : std::uint64_t
+        +mesherConfigValid : bool
+        +mesherTotalMs : double
+        +quads : std::uint64_t
+        +valid : bool
+        +vertices : std::uint64_t
+    }
+    class C_0002567556207775515354["PerformanceSnapshot"]
+    class C_0002567556207775515354 {
+        +HistorySize : const std::size_t
+        +activeWorkers : std::uint32_t
+        +chunkUpdateAvgMs : double
+        +chunkUpdateMs : double
+        +chunkUpdateP95Ms : double
+        +drawCalls : std::uint64_t
+        +drawStatsValid : bool
+        +drawnChunks : std::uint64_t
+        +fps : double
+        +frameHistory : std::array&lt;float,HistorySize&gt;
+        +frameHistoryCount : std::size_t
+        +frameMs : double
+        +frustumCullingEnabled : bool
+        +frustumPassed : std::uint64_t
+        +frustumRejected : std::uint64_t
+        +frustumStageMs : double
+        +frustumTested : std::uint64_t
+        +glBackFaceCullingEnabled : bool
+        +gpuChunkAvgMs : double
+        +gpuChunkMs : double
+        +gpuChunkP95Ms : double
+        +gpuMemoryTrackingValid : bool
+        +horizonCullingEnabled : bool
+        +horizonPassedChunks : std::uint64_t
+        +horizonRejectedChunks : std::uint64_t
+        +horizonSamplesEvaluated : std::uint64_t
+        +horizonSamplesGenerated : std::uint64_t
+        +horizonStageMs : double
+        +horizonTestedChunks : std::uint64_t
+        +lastMesh : MeshGeometryMetrics
+        +loadedChunks : std::uint64_t
+        +meshBuildAvgMs : double
+        +meshBuildLastMs : double
+        +meshBuildP95Ms : double
+        +meshJobsPerSecond : double
+        +notUploadedChunks : std::uint64_t
+        +pendingMeshJobs : std::uint64_t
+        +pendingUploads : std::uint64_t
+        +queueWaitAvgMs : double
+        +renderCpuMs : double
+        +residentGpuBytes : std::uint64_t
+        +singleThreaded : bool
+        +targetChunks : std::uint64_t
+        +terrainGenerationAvgMs : double
+        +totalJobsCompleted : std::uint64_t
+        +totalJobsQueued : std::uint64_t
+        +totalMeshBuilds : std::uint64_t
+        +trianglesDrawn : std::uint64_t
+        +uploadCpuMs : double
+        +uploadedChunks : std::uint64_t
+        +uploadsThisFrame : std::uint64_t
+        +viewDistance : int
+        +viewUploadedChunks : std::uint64_t
+        +workerThreads : std::uint32_t
+    }
+    class C_0004531565664247495537["PerformanceMetrics"]
+    class C_0004531565664247495537 {
+        -PerformanceMetrics() [default] void
+        +AddUpload(double milliseconds) void
+        +AdjustResidentGpuBytes(std::int64_t deltaBytes) void
+        -Average(const std::vector&lt;double&gt; & samples) double$
+        +BeginFrame() void
+        +GetSnapshot() [const] PerformanceSnapshot
+        +Instance() PerformanceMetrics &$
+        -Percentile95(std::vector&lt;double&gt; samples) double$
+        -PushSample(std::vector&lt;double&gt; & samples, double value) void$
+        +RecordDrawStatistics(std::uint64_t drawCalls, std::uint64_t triangles) void
+        +RecordFrameTime(double milliseconds) void
+        +RecordJobQueued() void
+        +RecordMeshBuild(double milliseconds) void
+        +RecordMeshGeometry(const MeshGeometryMetrics & geometry) void
+        +RecordSynchronousJobCompleted() void
+        +RecordTerrainGeneration(double milliseconds) void
+        +RecordWorkerFinished() void
+        +RecordWorkerStarted(double queueWaitMilliseconds) void
+        +SetChunkUpdateTime(double milliseconds) void
+        +SetFrustumStageTime(double milliseconds) void
+        +SetGpuChunkTime(double milliseconds) void
+        +SetHorizonStageTime(double milliseconds) void
+        +SetQueueDepths(std::uint64_t pendingJobs, std::uint64_t pendingUploads) void
+        +SetRenderCpuTime(double milliseconds) void
+        +SetViewUploadedChunks(std::uint64_t uploaded) void
+        +SetVisibilityCounts(std::uint64_t loaded, std::uint64_t uploaded, std::uint64_t frustumTested, std::uint64_t frustumRejected, std::uint64_t horizonTested, std::uint64_t horizonRejected, std::uint64_t horizonSamplesGenerated, std::uint64_t horizonSamplesEvaluated, std::uint64_t drawn) void
+        +SetWorldAndSettings(int viewDistance, bool singleThreaded, std::uint32_t workerThreads, bool frustumEnabled, bool horizonEnabled, bool glBackFaceCullingEnabled) void
+        -UpdateThroughputLocked() void
+        -SampleWindow : const std::size_t
+        -current_ : PerformanceSnapshot
+        -frameHistoryCount_ : std::size_t
+        -frameHistoryHead_ : std::size_t
+        -frameHistory_ : std::array&lt;float,PerformanceSnapshot::HistorySize&gt;
+        -gpuSamples_ : std::vector&lt;double&gt;
+        -meshBuildSamples_ : std::vector&lt;double&gt;
+        -mutex_ : std::mutex
+        -queueWaitSamples_ : std::vector&lt;double&gt;
+        -terrainGenerationSamples_ : std::vector&lt;double&gt;
+        -throughputWindowCompletedStart_ : std::uint64_t
+        -throughputWindowStart_ : std::chrono::steady_clock::time_point
+        -updateSamples_ : std::vector&lt;double&gt;
+    }
+    class C_0002406601166414210329["DebugOverlay"]
+    class C_0002406601166414210329 {
+        +BeginFrame() void$
+        +Draw(ChunkManager & chunks, const PerformanceSnapshot & metrics) void$
+        +Initialize(GLFWwindow * window) bool$
+        +Render() void$
+        +Shutdown() void$
+    }
+    class C_0005454801534032325639["RaycastStatus"]
+    class C_0005454801534032325639 {
+        <<enumeration>>
+        Hit
+        Miss
+        Unknown
+    }
+    class C_0014730324951468066204["BlockRaycastResult"]
+    class C_0014730324951468066204 {
+        +blockPosition : glm::ivec3
+        +distance : float
+        +faceNormal : glm::ivec3
+        +status : RaycastStatus
+    }
+    class C_0009076547686988332664["BlockRaycaster"]
+    class C_0009076547686988332664 {
+        +Cast(const glm::vec3 & origin, const glm::vec3 & direction, float maxDistance, const ChunkManager & world) BlockRaycastResult$
+    }
+    class C_0002959493864219093749["BlockHighlight"]
+    class C_0002959493864219093749 {
+        +Initialize() bool
+        +Render(const BlockRaycastResult & target, const Camera & camera, Shader & shader) [const] void
+        +Shutdown() void
+        -EBO_ : GLuint
+        -VAO_ : GLuint
+        -VBO_ : GLuint
+        -initialized_ : bool
+    }
+    class C_0002855833693348667353["GameMode"]
+    class C_0002855833693348667353 {
+        <<enumeration>>
+        Spectator
+        Survival
+    }
+    class C_0008434725962297335764["GLFWwindow"]
+    class C_0008434725962297335764 {
+    }
+    class C_0005569949308948052300["RenderCandidate"]
+    class C_0005569949308948052300 {
+        +chunk : std::shared_ptr&lt;Chunk&gt;
+        +coord : ChunkCoord
+        +nearestDistanceSq : float
+        +visible : bool
+    }
+    class C_0002473690547801073296["HorizonSample"]
+    class C_0002473690547801073296 {
+        +bin : int
+        +candidateIndex : std::size_t
+        +distanceSq : float
+        +elevation : float
+    }
     class C_0013546676849351482217["TerrainProfile"]
     class C_0013546676849351482217 {
         +amplitude : float
@@ -276,8 +638,2001 @@ classDiagram
         +octaves : int
         +persistence : float
     }
-    C_0009718600809915458328 ..> C_0013137037997763296514 : 
+    class C_0004154694326974958552["ImVec2"]
+    class C_0004154694326974958552 {
+        +ImVec2() void
+        +ImVec2(float _x, float _y) void
+        +operator[](size_t idx) float &
+        +operator[](size_t idx) [const] float
+        +x : float
+        +y : float
+    }
+    class C_0011915251363486582223["ImVec4"]
+    class C_0011915251363486582223 {
+        +ImVec4() void
+        +ImVec4(float _x, float _y, float _z, float _w) void
+        +w : float
+        +x : float
+        +y : float
+        +z : float
+    }
+    class C_0003978164807005583507["ImTextureRef"]
+    class C_0003978164807005583507 {
+        +ImTextureRef() void
+        +ImTextureRef(ImTextureID tex_id) void
+        +ImTextureRef(void * tex_id) void
+        +GetTexID() [const] ImTextureID
+        +_TexData : ImTextureData *
+        +_TexID : ImTextureID
+    }
+    class C_0013603013693477163398["ImGuiWindowFlags_"]
+    class C_0013603013693477163398 {
+        <<enumeration>>
+        ImGuiWindowFlags_None
+        ImGuiWindowFlags_NoTitleBar
+        ImGuiWindowFlags_NoResize
+        ImGuiWindowFlags_NoMove
+        ImGuiWindowFlags_NoScrollbar
+        ImGuiWindowFlags_NoScrollWithMouse
+        ImGuiWindowFlags_NoCollapse
+        ImGuiWindowFlags_AlwaysAutoResize
+        ImGuiWindowFlags_NoBackground
+        ImGuiWindowFlags_NoSavedSettings
+        ImGuiWindowFlags_NoMouseInputs
+        ImGuiWindowFlags_MenuBar
+        ImGuiWindowFlags_HorizontalScrollbar
+        ImGuiWindowFlags_NoFocusOnAppearing
+        ImGuiWindowFlags_NoBringToFrontOnFocus
+        ImGuiWindowFlags_AlwaysVerticalScrollbar
+        ImGuiWindowFlags_AlwaysHorizontalScrollbar
+        ImGuiWindowFlags_NoNavInputs
+        ImGuiWindowFlags_NoNavFocus
+        ImGuiWindowFlags_UnsavedDocument
+        ImGuiWindowFlags_NoNav
+        ImGuiWindowFlags_NoDecoration
+        ImGuiWindowFlags_NoInputs
+        ImGuiWindowFlags_ChildWindow
+        ImGuiWindowFlags_Tooltip
+        ImGuiWindowFlags_Popup
+        ImGuiWindowFlags_Modal
+        ImGuiWindowFlags_ChildMenu
+    }
+    class C_0006474913492447451056["ImGuiChildFlags_"]
+    class C_0006474913492447451056 {
+        <<enumeration>>
+        ImGuiChildFlags_None
+        ImGuiChildFlags_Borders
+        ImGuiChildFlags_AlwaysUseWindowPadding
+        ImGuiChildFlags_ResizeX
+        ImGuiChildFlags_ResizeY
+        ImGuiChildFlags_AutoResizeX
+        ImGuiChildFlags_AutoResizeY
+        ImGuiChildFlags_AlwaysAutoResize
+        ImGuiChildFlags_FrameStyle
+        ImGuiChildFlags_NavFlattened
+    }
+    class C_0017657842095153164789["ImGuiItemFlags_"]
+    class C_0017657842095153164789 {
+        <<enumeration>>
+        ImGuiItemFlags_None
+        ImGuiItemFlags_NoTabStop
+        ImGuiItemFlags_NoNav
+        ImGuiItemFlags_NoNavDefaultFocus
+        ImGuiItemFlags_ButtonRepeat
+        ImGuiItemFlags_AutoClosePopups
+        ImGuiItemFlags_AllowDuplicateId
+        ImGuiItemFlags_Disabled
+        ImGuiItemFlags_LiveEditOnInputText
+        ImGuiItemFlags_LiveEditOnInputScalar
+        ImGuiItemFlags_LiveEditOnInput
+        ImGuiItemFlags_MixedValue
+    }
+    class C_0006951952222396206911["ImGuiInputTextFlags_"]
+    class C_0006951952222396206911 {
+        <<enumeration>>
+        ImGuiInputTextFlags_None
+        ImGuiInputTextFlags_CharsDecimal
+        ImGuiInputTextFlags_CharsHexadecimal
+        ImGuiInputTextFlags_CharsScientific
+        ImGuiInputTextFlags_CharsUppercase
+        ImGuiInputTextFlags_CharsNoBlank
+        ImGuiInputTextFlags_AllowTabInput
+        ImGuiInputTextFlags_EnterReturnsTrue
+        ImGuiInputTextFlags_EscapeClearsAll
+        ImGuiInputTextFlags_CtrlEnterForNewLine
+        ImGuiInputTextFlags_ReadOnly
+        ImGuiInputTextFlags_Password
+        ImGuiInputTextFlags_AlwaysOverwrite
+        ImGuiInputTextFlags_AutoSelectAll
+        ImGuiInputTextFlags_ParseEmptyRefVal
+        ImGuiInputTextFlags_DisplayEmptyRefVal
+        ImGuiInputTextFlags_NoHorizontalScroll
+        ImGuiInputTextFlags_NoUndoRedo
+        ImGuiInputTextFlags_ElideLeft
+        ImGuiInputTextFlags_CallbackCompletion
+        ImGuiInputTextFlags_CallbackHistory
+        ImGuiInputTextFlags_CallbackAlways
+        ImGuiInputTextFlags_CallbackCharFilter
+        ImGuiInputTextFlags_CallbackResize
+        ImGuiInputTextFlags_CallbackEdit
+        ImGuiInputTextFlags_WordWrap
+    }
+    class C_0001728082752694243858["ImGuiTreeNodeFlags_"]
+    class C_0001728082752694243858 {
+        <<enumeration>>
+        ImGuiTreeNodeFlags_None
+        ImGuiTreeNodeFlags_Selected
+        ImGuiTreeNodeFlags_Framed
+        ImGuiTreeNodeFlags_AllowOverlap
+        ImGuiTreeNodeFlags_NoTreePushOnOpen
+        ImGuiTreeNodeFlags_NoAutoOpenOnLog
+        ImGuiTreeNodeFlags_DefaultOpen
+        ImGuiTreeNodeFlags_OpenOnDoubleClick
+        ImGuiTreeNodeFlags_OpenOnArrow
+        ImGuiTreeNodeFlags_Leaf
+        ImGuiTreeNodeFlags_Bullet
+        ImGuiTreeNodeFlags_FramePadding
+        ImGuiTreeNodeFlags_SpanAvailWidth
+        ImGuiTreeNodeFlags_SpanFullWidth
+        ImGuiTreeNodeFlags_SpanLabelWidth
+        ImGuiTreeNodeFlags_SpanAllColumns
+        ImGuiTreeNodeFlags_LabelSpanAllColumns
+        ImGuiTreeNodeFlags_NavLeftJumpsToParent
+        ImGuiTreeNodeFlags_CollapsingHeader
+        ImGuiTreeNodeFlags_DrawLinesNone
+        ImGuiTreeNodeFlags_DrawLinesFull
+        ImGuiTreeNodeFlags_DrawLinesToNodes
+        ImGuiTreeNodeFlags_NavLeftJumpsBackHere
+    }
+    class C_0015233257545892296770["ImGuiPopupFlags_"]
+    class C_0015233257545892296770 {
+        <<enumeration>>
+        ImGuiPopupFlags_None
+        ImGuiPopupFlags_MouseButtonLeft
+        ImGuiPopupFlags_MouseButtonRight
+        ImGuiPopupFlags_MouseButtonMiddle
+        ImGuiPopupFlags_NoReopen
+        ImGuiPopupFlags_NoOpenOverExistingPopup
+        ImGuiPopupFlags_NoOpenOverItems
+        ImGuiPopupFlags_AnyPopupId
+        ImGuiPopupFlags_AnyPopupLevel
+        ImGuiPopupFlags_AnyPopup
+        ImGuiPopupFlags_MouseButtonShift_
+        ImGuiPopupFlags_MouseButtonMask_
+        ImGuiPopupFlags_InvalidMask_
+    }
+    class C_0013331548636151508185["ImGuiSelectableFlags_"]
+    class C_0013331548636151508185 {
+        <<enumeration>>
+        ImGuiSelectableFlags_None
+        ImGuiSelectableFlags_NoAutoClosePopups
+        ImGuiSelectableFlags_SpanAllColumns
+        ImGuiSelectableFlags_AllowDoubleClick
+        ImGuiSelectableFlags_Disabled
+        ImGuiSelectableFlags_AllowOverlap
+        ImGuiSelectableFlags_Highlight
+        ImGuiSelectableFlags_SelectOnNav
+    }
+    class C_0009244298407977703482["ImGuiComboFlags_"]
+    class C_0009244298407977703482 {
+        <<enumeration>>
+        ImGuiComboFlags_None
+        ImGuiComboFlags_PopupAlignLeft
+        ImGuiComboFlags_HeightSmall
+        ImGuiComboFlags_HeightRegular
+        ImGuiComboFlags_HeightLarge
+        ImGuiComboFlags_HeightLargest
+        ImGuiComboFlags_NoArrowButton
+        ImGuiComboFlags_NoPreview
+        ImGuiComboFlags_WidthFitPreview
+        ImGuiComboFlags_HeightMask_
+    }
+    class C_0008251796199457040779["ImGuiTabBarFlags_"]
+    class C_0008251796199457040779 {
+        <<enumeration>>
+        ImGuiTabBarFlags_None
+        ImGuiTabBarFlags_Reorderable
+        ImGuiTabBarFlags_AutoSelectNewTabs
+        ImGuiTabBarFlags_TabListPopupButton
+        ImGuiTabBarFlags_NoCloseWithMiddleMouseButton
+        ImGuiTabBarFlags_NoTabListScrollingButtons
+        ImGuiTabBarFlags_NoTooltip
+        ImGuiTabBarFlags_DrawSelectedOverline
+        ImGuiTabBarFlags_FittingPolicyMixed
+        ImGuiTabBarFlags_FittingPolicyShrink
+        ImGuiTabBarFlags_FittingPolicyScroll
+        ImGuiTabBarFlags_FittingPolicyMask_
+        ImGuiTabBarFlags_FittingPolicyDefault_
+        ImGuiTabBarFlags_FittingPolicyResizeDown
+    }
+    class C_0001137724934604344126["ImGuiTabItemFlags_"]
+    class C_0001137724934604344126 {
+        <<enumeration>>
+        ImGuiTabItemFlags_None
+        ImGuiTabItemFlags_UnsavedDocument
+        ImGuiTabItemFlags_SetSelected
+        ImGuiTabItemFlags_NoCloseWithMiddleMouseButton
+        ImGuiTabItemFlags_NoPushId
+        ImGuiTabItemFlags_NoTooltip
+        ImGuiTabItemFlags_NoReorder
+        ImGuiTabItemFlags_Leading
+        ImGuiTabItemFlags_Trailing
+        ImGuiTabItemFlags_NoAssumedClosure
+    }
+    class C_0012675912128555288073["ImGuiFocusedFlags_"]
+    class C_0012675912128555288073 {
+        <<enumeration>>
+        ImGuiFocusedFlags_None
+        ImGuiFocusedFlags_ChildWindows
+        ImGuiFocusedFlags_RootWindow
+        ImGuiFocusedFlags_AnyWindow
+        ImGuiFocusedFlags_NoPopupHierarchy
+        ImGuiFocusedFlags_RootAndChildWindows
+    }
+    class C_0002246129611307162143["ImGuiHoveredFlags_"]
+    class C_0002246129611307162143 {
+        <<enumeration>>
+        ImGuiHoveredFlags_None
+        ImGuiHoveredFlags_ChildWindows
+        ImGuiHoveredFlags_RootWindow
+        ImGuiHoveredFlags_AnyWindow
+        ImGuiHoveredFlags_NoPopupHierarchy
+        ImGuiHoveredFlags_AllowWhenBlockedByPopup
+        ImGuiHoveredFlags_AllowWhenBlockedByActiveItem
+        ImGuiHoveredFlags_AllowWhenOverlappedByItem
+        ImGuiHoveredFlags_AllowWhenOverlappedByWindow
+        ImGuiHoveredFlags_AllowWhenDisabled
+        ImGuiHoveredFlags_NoNavOverride
+        ImGuiHoveredFlags_AllowWhenOverlapped
+        ImGuiHoveredFlags_RectOnly
+        ImGuiHoveredFlags_RootAndChildWindows
+        ImGuiHoveredFlags_ForTooltip
+        ImGuiHoveredFlags_Stationary
+        ImGuiHoveredFlags_DelayNone
+        ImGuiHoveredFlags_DelayShort
+        ImGuiHoveredFlags_DelayNormal
+        ImGuiHoveredFlags_NoSharedDelay
+    }
+    class C_0000763250653056191272["ImGuiDragDropFlags_"]
+    class C_0000763250653056191272 {
+        <<enumeration>>
+        ImGuiDragDropFlags_None
+        ImGuiDragDropFlags_SourceNoPreviewTooltip
+        ImGuiDragDropFlags_SourceNoDisableHover
+        ImGuiDragDropFlags_SourceNoHoldToOpenOthers
+        ImGuiDragDropFlags_SourceAllowNullID
+        ImGuiDragDropFlags_SourceExtern
+        ImGuiDragDropFlags_PayloadAutoExpire
+        ImGuiDragDropFlags_PayloadNoCrossContext
+        ImGuiDragDropFlags_PayloadNoCrossProcess
+        ImGuiDragDropFlags_AcceptBeforeDelivery
+        ImGuiDragDropFlags_AcceptNoDrawDefaultRect
+        ImGuiDragDropFlags_AcceptNoPreviewTooltip
+        ImGuiDragDropFlags_AcceptDrawAsHovered
+        ImGuiDragDropFlags_AcceptPeekOnly
+    }
+    class C_0007538500046177173669["ImGuiDataType_"]
+    class C_0007538500046177173669 {
+        <<enumeration>>
+        ImGuiDataType_S8
+        ImGuiDataType_U8
+        ImGuiDataType_S16
+        ImGuiDataType_U16
+        ImGuiDataType_S32
+        ImGuiDataType_U32
+        ImGuiDataType_S64
+        ImGuiDataType_U64
+        ImGuiDataType_Float
+        ImGuiDataType_Double
+        ImGuiDataType_Bool
+        ImGuiDataType_String
+        ImGuiDataType_COUNT
+    }
+    class C_0011084735886282898336["ImGuiDir"]
+    class C_0011084735886282898336 {
+        <<enumeration>>
+        ImGuiDir_None
+        ImGuiDir_Left
+        ImGuiDir_Right
+        ImGuiDir_Up
+        ImGuiDir_Down
+        ImGuiDir_COUNT
+    }
+    class C_0011148453948041068262["ImGuiSortDirection"]
+    class C_0011148453948041068262 {
+        <<enumeration>>
+        ImGuiSortDirection_None
+        ImGuiSortDirection_Ascending
+        ImGuiSortDirection_Descending
+    }
+    class C_0003912077364433944654["ImGuiKey"]
+    class C_0003912077364433944654 {
+        <<enumeration>>
+        ImGuiKey_None
+        ImGuiKey_NamedKey_BEGIN
+        ImGuiKey_Tab
+        ImGuiKey_LeftArrow
+        ImGuiKey_RightArrow
+        ImGuiKey_UpArrow
+        ImGuiKey_DownArrow
+        ImGuiKey_PageUp
+        ImGuiKey_PageDown
+        ImGuiKey_Home
+        ImGuiKey_End
+        ImGuiKey_Insert
+        ImGuiKey_Delete
+        ImGuiKey_Backspace
+        ImGuiKey_Space
+        ImGuiKey_Enter
+        ImGuiKey_Escape
+        ImGuiKey_LeftCtrl
+        ImGuiKey_LeftShift
+        ImGuiKey_LeftAlt
+        ImGuiKey_LeftSuper
+        ImGuiKey_RightCtrl
+        ImGuiKey_RightShift
+        ImGuiKey_RightAlt
+        ImGuiKey_RightSuper
+        ImGuiKey_Menu
+        ImGuiKey_0
+        ImGuiKey_1
+        ImGuiKey_2
+        ImGuiKey_3
+        ImGuiKey_4
+        ImGuiKey_5
+        ImGuiKey_6
+        ImGuiKey_7
+        ImGuiKey_8
+        ImGuiKey_9
+        ImGuiKey_A
+        ImGuiKey_B
+        ImGuiKey_C
+        ImGuiKey_D
+        ImGuiKey_E
+        ImGuiKey_F
+        ImGuiKey_G
+        ImGuiKey_H
+        ImGuiKey_I
+        ImGuiKey_J
+        ImGuiKey_K
+        ImGuiKey_L
+        ImGuiKey_M
+        ImGuiKey_N
+        ImGuiKey_O
+        ImGuiKey_P
+        ImGuiKey_Q
+        ImGuiKey_R
+        ImGuiKey_S
+        ImGuiKey_T
+        ImGuiKey_U
+        ImGuiKey_V
+        ImGuiKey_W
+        ImGuiKey_X
+        ImGuiKey_Y
+        ImGuiKey_Z
+        ImGuiKey_F1
+        ImGuiKey_F2
+        ImGuiKey_F3
+        ImGuiKey_F4
+        ImGuiKey_F5
+        ImGuiKey_F6
+        ImGuiKey_F7
+        ImGuiKey_F8
+        ImGuiKey_F9
+        ImGuiKey_F10
+        ImGuiKey_F11
+        ImGuiKey_F12
+        ImGuiKey_F13
+        ImGuiKey_F14
+        ImGuiKey_F15
+        ImGuiKey_F16
+        ImGuiKey_F17
+        ImGuiKey_F18
+        ImGuiKey_F19
+        ImGuiKey_F20
+        ImGuiKey_F21
+        ImGuiKey_F22
+        ImGuiKey_F23
+        ImGuiKey_F24
+        ImGuiKey_Apostrophe
+        ImGuiKey_Comma
+        ImGuiKey_Minus
+        ImGuiKey_Period
+        ImGuiKey_Slash
+        ImGuiKey_Semicolon
+        ImGuiKey_Equal
+        ImGuiKey_LeftBracket
+        ImGuiKey_Backslash
+        ImGuiKey_RightBracket
+        ImGuiKey_GraveAccent
+        ImGuiKey_CapsLock
+        ImGuiKey_ScrollLock
+        ImGuiKey_NumLock
+        ImGuiKey_PrintScreen
+        ImGuiKey_Pause
+        ImGuiKey_Keypad0
+        ImGuiKey_Keypad1
+        ImGuiKey_Keypad2
+        ImGuiKey_Keypad3
+        ImGuiKey_Keypad4
+        ImGuiKey_Keypad5
+        ImGuiKey_Keypad6
+        ImGuiKey_Keypad7
+        ImGuiKey_Keypad8
+        ImGuiKey_Keypad9
+        ImGuiKey_KeypadDecimal
+        ImGuiKey_KeypadDivide
+        ImGuiKey_KeypadMultiply
+        ImGuiKey_KeypadSubtract
+        ImGuiKey_KeypadAdd
+        ImGuiKey_KeypadEnter
+        ImGuiKey_KeypadEqual
+        ImGuiKey_AppBack
+        ImGuiKey_AppForward
+        ImGuiKey_Oem102
+        ImGuiKey_GamepadStart
+        ImGuiKey_GamepadBack
+        ImGuiKey_GamepadFaceLeft
+        ImGuiKey_GamepadFaceRight
+        ImGuiKey_GamepadFaceUp
+        ImGuiKey_GamepadFaceDown
+        ImGuiKey_GamepadDpadLeft
+        ImGuiKey_GamepadDpadRight
+        ImGuiKey_GamepadDpadUp
+        ImGuiKey_GamepadDpadDown
+        ImGuiKey_GamepadL1
+        ImGuiKey_GamepadR1
+        ImGuiKey_GamepadL2
+        ImGuiKey_GamepadR2
+        ImGuiKey_GamepadL3
+        ImGuiKey_GamepadR3
+        ImGuiKey_GamepadLStickLeft
+        ImGuiKey_GamepadLStickRight
+        ImGuiKey_GamepadLStickUp
+        ImGuiKey_GamepadLStickDown
+        ImGuiKey_GamepadRStickLeft
+        ImGuiKey_GamepadRStickRight
+        ImGuiKey_GamepadRStickUp
+        ImGuiKey_GamepadRStickDown
+        ImGuiKey_MouseLeft
+        ImGuiKey_MouseRight
+        ImGuiKey_MouseMiddle
+        ImGuiKey_MouseX1
+        ImGuiKey_MouseX2
+        ImGuiKey_MouseWheelX
+        ImGuiKey_MouseWheelY
+        ImGuiKey_ReservedForModCtrl
+        ImGuiKey_ReservedForModShift
+        ImGuiKey_ReservedForModAlt
+        ImGuiKey_ReservedForModSuper
+        ImGuiKey_NamedKey_END
+        ImGuiKey_NamedKey_COUNT
+        ImGuiMod_None
+        ImGuiMod_Ctrl
+        ImGuiMod_Shift
+        ImGuiMod_Alt
+        ImGuiMod_Super
+        ImGuiMod_Mask_
+        ImGuiKey_COUNT
+    }
+    class C_0007132698977073470932["ImGuiInputFlags_"]
+    class C_0007132698977073470932 {
+        <<enumeration>>
+        ImGuiInputFlags_None
+        ImGuiInputFlags_Repeat
+        ImGuiInputFlags_RouteActive
+        ImGuiInputFlags_RouteFocused
+        ImGuiInputFlags_RouteGlobal
+        ImGuiInputFlags_RouteAlways
+        ImGuiInputFlags_RouteOverFocused
+        ImGuiInputFlags_RouteOverActive
+        ImGuiInputFlags_RouteUnlessBgFocused
+        ImGuiInputFlags_RouteFromRootWindow
+        ImGuiInputFlags_Tooltip
+    }
+    class C_0017270146566592029979["ImGuiConfigFlags_"]
+    class C_0017270146566592029979 {
+        <<enumeration>>
+        ImGuiConfigFlags_None
+        ImGuiConfigFlags_NavEnableKeyboard
+        ImGuiConfigFlags_NavEnableGamepad
+        ImGuiConfigFlags_NoMouse
+        ImGuiConfigFlags_NoMouseCursorChange
+        ImGuiConfigFlags_NoKeyboard
+        ImGuiConfigFlags_IsSRGB
+        ImGuiConfigFlags_IsTouchScreen
+        ImGuiConfigFlags_NavEnableSetMousePos
+        ImGuiConfigFlags_NavNoCaptureKeyboard
+    }
+    class C_0008065261721090812694["ImGuiBackendFlags_"]
+    class C_0008065261721090812694 {
+        <<enumeration>>
+        ImGuiBackendFlags_None
+        ImGuiBackendFlags_HasGamepad
+        ImGuiBackendFlags_HasMouseCursors
+        ImGuiBackendFlags_HasSetMousePos
+        ImGuiBackendFlags_RendererHasVtxOffset
+        ImGuiBackendFlags_RendererHasTextures
+    }
+    class C_0018106259704858005980["ImGuiCol_"]
+    class C_0018106259704858005980 {
+        <<enumeration>>
+        ImGuiCol_Text
+        ImGuiCol_TextDisabled
+        ImGuiCol_WindowBg
+        ImGuiCol_ChildBg
+        ImGuiCol_PopupBg
+        ImGuiCol_Border
+        ImGuiCol_BorderShadow
+        ImGuiCol_FrameBg
+        ImGuiCol_FrameBgHovered
+        ImGuiCol_FrameBgActive
+        ImGuiCol_TitleBg
+        ImGuiCol_TitleBgActive
+        ImGuiCol_TitleBgCollapsed
+        ImGuiCol_MenuBarBg
+        ImGuiCol_ScrollbarBg
+        ImGuiCol_ScrollbarGrab
+        ImGuiCol_ScrollbarGrabHovered
+        ImGuiCol_ScrollbarGrabActive
+        ImGuiCol_CheckMark
+        ImGuiCol_CheckboxSelectedBg
+        ImGuiCol_SliderGrab
+        ImGuiCol_SliderGrabActive
+        ImGuiCol_Button
+        ImGuiCol_ButtonHovered
+        ImGuiCol_ButtonActive
+        ImGuiCol_Header
+        ImGuiCol_HeaderHovered
+        ImGuiCol_HeaderActive
+        ImGuiCol_Separator
+        ImGuiCol_SeparatorHovered
+        ImGuiCol_SeparatorActive
+        ImGuiCol_ResizeGrip
+        ImGuiCol_ResizeGripHovered
+        ImGuiCol_ResizeGripActive
+        ImGuiCol_InputTextCursor
+        ImGuiCol_TabHovered
+        ImGuiCol_Tab
+        ImGuiCol_TabSelected
+        ImGuiCol_TabSelectedOverline
+        ImGuiCol_TabDimmed
+        ImGuiCol_TabDimmedSelected
+        ImGuiCol_TabDimmedSelectedOverline
+        ImGuiCol_PlotLines
+        ImGuiCol_PlotLinesHovered
+        ImGuiCol_PlotHistogram
+        ImGuiCol_PlotHistogramHovered
+        ImGuiCol_TableHeaderBg
+        ImGuiCol_TableBorderStrong
+        ImGuiCol_TableBorderLight
+        ImGuiCol_TableRowBg
+        ImGuiCol_TableRowBgAlt
+        ImGuiCol_TextLink
+        ImGuiCol_TextSelectedBg
+        ImGuiCol_TreeLines
+        ImGuiCol_DragDropTarget
+        ImGuiCol_DragDropTargetBg
+        ImGuiCol_UnsavedMarker
+        ImGuiCol_NavCursor
+        ImGuiCol_NavWindowingHighlight
+        ImGuiCol_NavWindowingDimBg
+        ImGuiCol_ModalWindowDimBg
+        ImGuiCol_COUNT
+        ImGuiCol_NavHighlight
+    }
+    class C_0000302486095890472899["ImGuiStyleVar_"]
+    class C_0000302486095890472899 {
+        <<enumeration>>
+        ImGuiStyleVar_Alpha
+        ImGuiStyleVar_DisabledAlpha
+        ImGuiStyleVar_WindowPadding
+        ImGuiStyleVar_WindowRounding
+        ImGuiStyleVar_WindowBorderSize
+        ImGuiStyleVar_WindowMinSize
+        ImGuiStyleVar_WindowTitleAlign
+        ImGuiStyleVar_ChildRounding
+        ImGuiStyleVar_ChildBorderSize
+        ImGuiStyleVar_PopupRounding
+        ImGuiStyleVar_PopupBorderSize
+        ImGuiStyleVar_FramePadding
+        ImGuiStyleVar_FrameRounding
+        ImGuiStyleVar_FrameBorderSize
+        ImGuiStyleVar_ItemSpacing
+        ImGuiStyleVar_ItemInnerSpacing
+        ImGuiStyleVar_IndentSpacing
+        ImGuiStyleVar_CellPadding
+        ImGuiStyleVar_ScrollbarSize
+        ImGuiStyleVar_ScrollbarRounding
+        ImGuiStyleVar_ScrollbarPadding
+        ImGuiStyleVar_GrabMinSize
+        ImGuiStyleVar_GrabRounding
+        ImGuiStyleVar_ImageRounding
+        ImGuiStyleVar_ImageBorderSize
+        ImGuiStyleVar_TabRounding
+        ImGuiStyleVar_TabBorderSize
+        ImGuiStyleVar_TabMinWidthBase
+        ImGuiStyleVar_TabMinWidthShrink
+        ImGuiStyleVar_TabBarBorderSize
+        ImGuiStyleVar_TabBarOverlineSize
+        ImGuiStyleVar_TableAngledHeadersAngle
+        ImGuiStyleVar_TableAngledHeadersTextAlign
+        ImGuiStyleVar_TreeLinesSize
+        ImGuiStyleVar_TreeLinesRounding
+        ImGuiStyleVar_MenuItemRounding
+        ImGuiStyleVar_SelectableRounding
+        ImGuiStyleVar_DragDropTargetRounding
+        ImGuiStyleVar_ButtonTextAlign
+        ImGuiStyleVar_SelectableTextAlign
+        ImGuiStyleVar_SeparatorSize
+        ImGuiStyleVar_SeparatorTextBorderSize
+        ImGuiStyleVar_SeparatorTextAlign
+        ImGuiStyleVar_SeparatorTextPadding
+        ImGuiStyleVar_COUNT
+    }
+    class C_0003058710635417418560["ImGuiButtonFlags_"]
+    class C_0003058710635417418560 {
+        <<enumeration>>
+        ImGuiButtonFlags_None
+        ImGuiButtonFlags_MouseButtonLeft
+        ImGuiButtonFlags_MouseButtonRight
+        ImGuiButtonFlags_MouseButtonMiddle
+        ImGuiButtonFlags_MouseButtonMask_
+        ImGuiButtonFlags_EnableNav
+        ImGuiButtonFlags_AllowOverlap
+    }
+    class C_0017597670727055082131["ImGuiColorEditFlags_"]
+    class C_0017597670727055082131 {
+        <<enumeration>>
+        ImGuiColorEditFlags_None
+        ImGuiColorEditFlags_NoAlpha
+        ImGuiColorEditFlags_NoPicker
+        ImGuiColorEditFlags_NoOptions
+        ImGuiColorEditFlags_NoSmallPreview
+        ImGuiColorEditFlags_NoInputs
+        ImGuiColorEditFlags_NoTooltip
+        ImGuiColorEditFlags_NoLabel
+        ImGuiColorEditFlags_NoSidePreview
+        ImGuiColorEditFlags_NoDragDrop
+        ImGuiColorEditFlags_NoBorder
+        ImGuiColorEditFlags_NoColorMarkers
+        ImGuiColorEditFlags_AlphaOpaque
+        ImGuiColorEditFlags_AlphaNoBg
+        ImGuiColorEditFlags_AlphaPreviewHalf
+        ImGuiColorEditFlags_AlphaBar
+        ImGuiColorEditFlags_HDR
+        ImGuiColorEditFlags_DisplayRGB
+        ImGuiColorEditFlags_DisplayHSV
+        ImGuiColorEditFlags_DisplayHex
+        ImGuiColorEditFlags_Uint8
+        ImGuiColorEditFlags_Float
+        ImGuiColorEditFlags_PickerHueBar
+        ImGuiColorEditFlags_PickerHueWheel
+        ImGuiColorEditFlags_PickerNoRotate
+        ImGuiColorEditFlags_InputRGB
+        ImGuiColorEditFlags_InputHSV
+        ImGuiColorEditFlags_DefaultOptions_
+        ImGuiColorEditFlags_AlphaMask_
+        ImGuiColorEditFlags_DisplayMask_
+        ImGuiColorEditFlags_DataTypeMask_
+        ImGuiColorEditFlags_PickerMask_
+        ImGuiColorEditFlags_InputMask_
+        ImGuiColorEditFlags_AlphaPreview
+    }
+    class C_0016734058670217877656["ImGuiSliderFlags_"]
+    class C_0016734058670217877656 {
+        <<enumeration>>
+        ImGuiSliderFlags_None
+        ImGuiSliderFlags_Logarithmic
+        ImGuiSliderFlags_NoRoundToFormat
+        ImGuiSliderFlags_NoInput
+        ImGuiSliderFlags_WrapAround
+        ImGuiSliderFlags_ClampOnInput
+        ImGuiSliderFlags_ClampZeroRange
+        ImGuiSliderFlags_NoSpeedTweaks
+        ImGuiSliderFlags_ColorMarkers
+        ImGuiSliderFlags_AlwaysClamp
+        ImGuiSliderFlags_InvalidMask_
+    }
+    class C_0016307215618614636747["ImGuiMouseButton_"]
+    class C_0016307215618614636747 {
+        <<enumeration>>
+        ImGuiMouseButton_Left
+        ImGuiMouseButton_Right
+        ImGuiMouseButton_Middle
+        ImGuiMouseButton_COUNT
+    }
+    class C_0016501656710863263622["ImGuiMouseCursor_"]
+    class C_0016501656710863263622 {
+        <<enumeration>>
+        ImGuiMouseCursor_None
+        ImGuiMouseCursor_Arrow
+        ImGuiMouseCursor_TextInput
+        ImGuiMouseCursor_ResizeAll
+        ImGuiMouseCursor_ResizeNS
+        ImGuiMouseCursor_ResizeEW
+        ImGuiMouseCursor_ResizeNESW
+        ImGuiMouseCursor_ResizeNWSE
+        ImGuiMouseCursor_Hand
+        ImGuiMouseCursor_Wait
+        ImGuiMouseCursor_Progress
+        ImGuiMouseCursor_NotAllowed
+        ImGuiMouseCursor_COUNT
+    }
+    class C_0014282128709844040922["ImGuiMouseSource"]
+    class C_0014282128709844040922 {
+        <<enumeration>>
+        ImGuiMouseSource_Mouse
+        ImGuiMouseSource_TouchScreen
+        ImGuiMouseSource_Pen
+        ImGuiMouseSource_COUNT
+    }
+    class C_0003986996176147908992["ImGuiCond_"]
+    class C_0003986996176147908992 {
+        <<enumeration>>
+        ImGuiCond_None
+        ImGuiCond_Always
+        ImGuiCond_Once
+        ImGuiCond_FirstUseEver
+        ImGuiCond_Appearing
+    }
+    class C_0005113486987443796816["ImGuiTableFlags_"]
+    class C_0005113486987443796816 {
+        <<enumeration>>
+        ImGuiTableFlags_None
+        ImGuiTableFlags_Resizable
+        ImGuiTableFlags_Reorderable
+        ImGuiTableFlags_Hideable
+        ImGuiTableFlags_Sortable
+        ImGuiTableFlags_NoSavedSettings
+        ImGuiTableFlags_ContextMenuInBody
+        ImGuiTableFlags_RowBg
+        ImGuiTableFlags_BordersInnerH
+        ImGuiTableFlags_BordersOuterH
+        ImGuiTableFlags_BordersInnerV
+        ImGuiTableFlags_BordersOuterV
+        ImGuiTableFlags_BordersH
+        ImGuiTableFlags_BordersV
+        ImGuiTableFlags_BordersInner
+        ImGuiTableFlags_BordersOuter
+        ImGuiTableFlags_Borders
+        ImGuiTableFlags_NoBordersInBody
+        ImGuiTableFlags_NoBordersInBodyUntilResize
+        ImGuiTableFlags_SizingFixedFit
+        ImGuiTableFlags_SizingFixedSame
+        ImGuiTableFlags_SizingStretchProp
+        ImGuiTableFlags_SizingStretchSame
+        ImGuiTableFlags_NoHostExtendX
+        ImGuiTableFlags_NoHostExtendY
+        ImGuiTableFlags_NoKeepColumnsVisible
+        ImGuiTableFlags_PreciseWidths
+        ImGuiTableFlags_NoClip
+        ImGuiTableFlags_PadOuterX
+        ImGuiTableFlags_NoPadOuterX
+        ImGuiTableFlags_NoPadInnerX
+        ImGuiTableFlags_ScrollX
+        ImGuiTableFlags_ScrollY
+        ImGuiTableFlags_SortMulti
+        ImGuiTableFlags_SortTristate
+        ImGuiTableFlags_HighlightHoveredColumn
+        ImGuiTableFlags_SizingMask_
+    }
+    class C_0013249042820753000331["ImGuiTableColumnFlags_"]
+    class C_0013249042820753000331 {
+        <<enumeration>>
+        ImGuiTableColumnFlags_None
+        ImGuiTableColumnFlags_Disabled
+        ImGuiTableColumnFlags_DefaultHide
+        ImGuiTableColumnFlags_DefaultSort
+        ImGuiTableColumnFlags_WidthStretch
+        ImGuiTableColumnFlags_WidthFixed
+        ImGuiTableColumnFlags_NoResize
+        ImGuiTableColumnFlags_NoReorder
+        ImGuiTableColumnFlags_NoHide
+        ImGuiTableColumnFlags_NoClip
+        ImGuiTableColumnFlags_NoSort
+        ImGuiTableColumnFlags_NoSortAscending
+        ImGuiTableColumnFlags_NoSortDescending
+        ImGuiTableColumnFlags_NoHeaderLabel
+        ImGuiTableColumnFlags_NoHeaderWidth
+        ImGuiTableColumnFlags_PreferSortAscending
+        ImGuiTableColumnFlags_PreferSortDescending
+        ImGuiTableColumnFlags_IndentEnable
+        ImGuiTableColumnFlags_IndentDisable
+        ImGuiTableColumnFlags_AngledHeader
+        ImGuiTableColumnFlags_IsEnabled
+        ImGuiTableColumnFlags_IsVisible
+        ImGuiTableColumnFlags_IsSorted
+        ImGuiTableColumnFlags_IsHovered
+        ImGuiTableColumnFlags_WidthMask_
+        ImGuiTableColumnFlags_IndentMask_
+        ImGuiTableColumnFlags_StatusMask_
+        ImGuiTableColumnFlags_NoDirectResize_
+    }
+    class C_0006859164035238211450["ImGuiTableRowFlags_"]
+    class C_0006859164035238211450 {
+        <<enumeration>>
+        ImGuiTableRowFlags_None
+        ImGuiTableRowFlags_Headers
+    }
+    class C_0007046564130158852547["ImGuiTableBgTarget_"]
+    class C_0007046564130158852547 {
+        <<enumeration>>
+        ImGuiTableBgTarget_None
+        ImGuiTableBgTarget_RowBg0
+        ImGuiTableBgTarget_RowBg1
+        ImGuiTableBgTarget_CellBg
+    }
+    class C_0012654776286871146784["ImGuiTableSortSpecs"]
+    class C_0012654776286871146784 {
+        +ImGuiTableSortSpecs() void
+        +Specs : const ImGuiTableColumnSortSpecs *
+        +SpecsCount : int
+        +SpecsDirty : bool
+    }
+    class C_0003654583433469720863["ImGuiTableColumnSortSpecs"]
+    class C_0003654583433469720863 {
+        +ImGuiTableColumnSortSpecs() void
+        +ColumnIndex : ImS16
+        +ColumnUserID : ImGuiID
+        +SortDirection : ImGuiSortDirection
+        +SortOrder : ImS16
+    }
+    class C_0005383001885817826977["ImNewWrapper"]
+    class C_0005383001885817826977 {
+    }
+    class C_0017222341547090171578["ImVector&lt;T&gt;"]
+    class C_0017222341547090171578 {
+    }
+    class C_0003927669054485617009["ImGuiStyle"]
+    class C_0003927669054485617009 {
+        +ImGuiStyle() void
+        +ScaleAllSizes(float scale_factor) void
+        +Alpha : float
+        +AntiAliasedFill : bool
+        +AntiAliasedLineEnds : bool
+        +AntiAliasedLines : bool
+        +AntiAliasedLinesUseTex : bool
+        +ButtonTextAlign : ImVec2
+        +CellPadding : ImVec2
+        +ChildBorderSize : float
+        +ChildRounding : float
+        +CircleTessellationMaxError : float
+        +ColorButtonPosition : ImGuiDir
+        +ColorMarkerSize : float
+        +Colors : ImVec4[61]
+        +ColumnsMinSpacing : float
+        +CurveTessellationMaxError : float
+        +CurveTessellationTol : float
+        +DisabledAlpha : float
+        +DisplaySafeAreaPadding : ImVec2
+        +DisplayWindowPadding : ImVec2
+        +DragDropTargetBorderSize : float
+        +DragDropTargetPadding : float
+        +DragDropTargetRounding : float
+        +FontScaleDpi : float
+        +FontScaleMain : float
+        +FontSizeBase : float
+        +FrameBorderSize : float
+        +FramePadding : ImVec2
+        +FrameRounding : float
+        +GrabMinSize : float
+        +GrabRounding : float
+        +HoverDelayNormal : float
+        +HoverDelayShort : float
+        +HoverFlagsForTooltipMouse : ImGuiHoveredFlags
+        +HoverFlagsForTooltipNav : ImGuiHoveredFlags
+        +HoverStationaryDelay : float
+        +ImageBorderSize : float
+        +ImageRounding : float
+        +IndentSpacing : float
+        +InputTextCursorSize : float
+        +ItemInnerSpacing : ImVec2
+        +ItemSpacing : ImVec2
+        +LogSliderDeadzone : float
+        +MenuItemRounding : float
+        +MouseCursorScale : float
+        +PopupBorderSize : float
+        +PopupRounding : float
+        +ScrollbarPadding : float
+        +ScrollbarRounding : float
+        +ScrollbarSize : float
+        +SelectableRounding : float
+        +SelectableTextAlign : ImVec2
+        +SeparatorSize : float
+        +SeparatorTextAlign : ImVec2
+        +SeparatorTextBorderSize : float
+        +SeparatorTextPadding : ImVec2
+        +SymbolArrowSizeFactor : ImVec2
+        +SymbolArrowThicknessFactor : float
+        +TabBarBorderSize : float
+        +TabBarOverlineSize : float
+        +TabBorderSize : float
+        +TabCloseButtonMinWidthSelected : float
+        +TabCloseButtonMinWidthUnselected : float
+        +TabMinWidthBase : float
+        +TabMinWidthShrink : float
+        +TabRounding : float
+        +TableAngledHeadersAngle : float
+        +TableAngledHeadersTextAlign : ImVec2
+        +TouchExtraPadding : ImVec2
+        +TreeLinesFlags : ImGuiTreeNodeFlags
+        +TreeLinesRounding : float
+        +TreeLinesSize : float
+        +WindowBorderHoverPadding : float
+        +WindowBorderSize : float
+        +WindowMenuButtonPosition : ImGuiDir
+        +WindowMinSize : ImVec2
+        +WindowPadding : ImVec2
+        +WindowRounding : float
+        +WindowTitleAlign : ImVec2
+        +_MainScale : float
+        +_NextFrameFontSizeBase : float
+    }
+    class C_0009686165277601049830["ImGuiKeyData"]
+    class C_0009686165277601049830 {
+        +AnalogValue : float
+        +Down : bool
+        +DownDuration : float
+        +DownDurationPrev : float
+    }
+    class C_0002529884925411634324["ImVector&lt;ImWchar&gt;"]
+    class C_0002529884925411634324 {
+    }
+    class C_0017917329880291855174["ImGuiIO"]
+    class C_0017917329880291855174 {
+        +ImGuiIO() void
+        +AddFocusEvent(bool focused) void
+        +AddInputCharacter(unsigned int c) void
+        +AddInputCharacterUTF16(ImWchar16 c) void
+        +AddInputCharactersUTF8(const char * str) void
+        +AddKeyAnalogEvent(ImGuiKey key, bool down, float v) void
+        +AddKeyEvent(ImGuiKey key, bool down) void
+        +AddMouseButtonEvent(int button, bool down) void
+        +AddMousePosEvent(float x, float y) void
+        +AddMouseSourceEvent(ImGuiMouseSource source) void
+        +AddMouseWheelEvent(float wheel_x, float wheel_y) void
+        +ClearEventsQueue() void
+        +ClearInputKeys() void
+        +ClearInputMouse() void
+        +SetAppAcceptingEvents(bool accepting_events) void
+        +SetKeyEventNativeData(ImGuiKey key, int native_keycode, int native_scancode, int native_legacy_index = -1) void
+        +AppAcceptingEvents : bool
+        +AppFocusLost : bool
+        +BackendFlags : ImGuiBackendFlags
+        +BackendLanguageUserData : void *
+        +BackendPlatformName : const char *
+        +BackendPlatformUserData : void *
+        +BackendRendererName : const char *
+        +BackendRendererUserData : void *
+        +ConfigColorEditFlags : ImGuiColorEditFlags
+        +ConfigDebugBeginReturnValueLoop : bool
+        +ConfigDebugBeginReturnValueOnce : bool
+        +ConfigDebugDrawListDefaultsToStrokeLegacy : bool
+        +ConfigDebugHighlightIdConflicts : bool
+        +ConfigDebugHighlightIdConflictsShowItemPicker : bool
+        +ConfigDebugIgnoreFocusLoss : bool
+        +ConfigDebugIniSettings : bool
+        +ConfigDebugIsDebuggerPresent : bool
+        +ConfigDragClickToInputText : bool
+        +ConfigErrorRecovery : bool
+        +ConfigErrorRecoveryEnableAssert : bool
+        +ConfigErrorRecoveryEnableDebugLog : bool
+        +ConfigErrorRecoveryEnableTooltip : bool
+        +ConfigFlags : ImGuiConfigFlags
+        +ConfigIniSettingsAutoDiscardMonths : int
+        +ConfigIniSettingsSaveLastUsedDate : bool
+        +ConfigInputTextCursorBlink : bool
+        +ConfigInputTextEnterKeepActive : bool
+        +ConfigInputTrickleEventQueue : bool
+        +ConfigMacOSXBehaviors : bool
+        +ConfigMemoryCompactTimer : float
+        +ConfigNavCaptureKeyboard : bool
+        +ConfigNavCursorVisibleAlways : bool
+        +ConfigNavCursorVisibleAuto : bool
+        +ConfigNavEscapeClearFocusItem : bool
+        +ConfigNavEscapeClearFocusWindow : bool
+        +ConfigNavMoveSetMousePos : bool
+        +ConfigNavSwapGamepadButtons : bool
+        +ConfigScrollbarScrollByPage : bool
+        +ConfigWindowsCopyContentsWithCtrlC : bool
+        +ConfigWindowsMoveFromTitleBarOnly : bool
+        +ConfigWindowsResizeFromEdges : bool
+        +Ctx : ImGuiContext *
+        +DeltaTime : float
+        +DisplayFramebufferScale : ImVec2
+        +DisplaySize : ImVec2
+        +FontAllowUserScaling : bool
+        +FontDefault : ImFont *
+        +FontGlobalScale : float
+        +Fonts : ImFontAtlas *
+        +Framerate : float
+        +IniFilename : const char *
+        +IniSavingRate : float
+        +InputQueueCharacters : ImVector&lt;ImWchar&gt;
+        +InputQueueSurrogate : ImWchar16
+        +KeyAlt : bool
+        +KeyCtrl : bool
+        +KeyMods : ImGuiKeyChord
+        +KeyRepeatDelay : float
+        +KeyRepeatRate : float
+        +KeyShift : bool
+        +KeySuper : bool
+        +KeysData : ImGuiKeyData[155]
+        +LogFilename : const char *
+        +MetricsActiveWindows : int
+        +MetricsRenderIndices : int
+        +MetricsRenderVertices : int
+        +MetricsRenderWindows : int
+        +MouseClicked : bool[5]
+        +MouseClickedCount : ImU16[5]
+        +MouseClickedLastCount : ImU16[5]
+        +MouseClickedPos : ImVec2[5]
+        +MouseClickedTime : double[5]
+        +MouseCtrlLeftAsRightClick : bool
+        +MouseDelta : ImVec2
+        +MouseDoubleClickMaxDist : float
+        +MouseDoubleClickTime : float
+        +MouseDoubleClicked : bool[5]
+        +MouseDown : bool[5]
+        +MouseDownDuration : float[5]
+        +MouseDownDurationPrev : float[5]
+        +MouseDownOwned : bool[5]
+        +MouseDownOwnedUnlessPopupClose : bool[5]
+        +MouseDragMaxDistanceSqr : float[5]
+        +MouseDragThreshold : float
+        +MouseDrawCursor : bool
+        +MousePos : ImVec2
+        +MousePosPrev : ImVec2
+        +MouseReleased : bool[5]
+        +MouseReleasedTime : double[5]
+        +MouseSingleClickDelay : float
+        +MouseSource : ImGuiMouseSource
+        +MouseWheel : float
+        +MouseWheelH : float
+        +MouseWheelRequestAxisSwap : bool
+        +NavActive : bool
+        +NavVisible : bool
+        +PenPressure : float
+        +UserData : void *
+        +WantCaptureKeyboard : bool
+        +WantCaptureMouse : bool
+        +WantCaptureMouseUnlessPopupClose : bool
+        +WantSaveIniSettings : bool
+        +WantSetMousePos : bool
+        +WantTextInput : bool
+    }
+    class C_0015277227945573868181["ImGuiInputTextCallbackData"]
+    class C_0015277227945573868181 {
+        +ImGuiInputTextCallbackData() void
+        +ClearSelection() void
+        +DeleteChars(int pos, int bytes_count) void
+        +HasSelection() [const] bool
+        +InsertChars(int pos, const char * text, const char * text_end = __null) void
+        +SelectAll() void
+        +SetSelection(int s, int e) void
+        +Buf : char *
+        +BufDirty : bool
+        +BufSize : int
+        +BufTextLen : int
+        +Ctx : ImGuiContext *
+        +CursorPos : int
+        +EventActivated : bool
+        +EventChar : ImWchar
+        +EventFlag : ImGuiInputTextFlags
+        +EventKey : ImGuiKey
+        +Flags : ImGuiInputTextFlags
+        +ID : ImGuiID
+        +SelectionEnd : int
+        +SelectionStart : int
+        +UserData : void *
+    }
+    class C_0007552332553055088482["ImGuiSizeCallbackData"]
+    class C_0007552332553055088482 {
+        +CurrentSize : ImVec2
+        +DesiredSize : ImVec2
+        +Pos : ImVec2
+        +UserData : void *
+    }
+    class C_0014706128574269600221["ImGuiPayload"]
+    class C_0014706128574269600221 {
+        +ImGuiPayload() void
+        +Clear() void
+        +IsDataType(const char * type) [const] bool
+        +IsDelivery() [const] bool
+        +IsPreview() [const] bool
+        +Data : void *
+        +DataFrameCount : int
+        +DataSize : int
+        +DataType : char[33]
+        +Delivery : bool
+        +Preview : bool
+        +SourceId : ImGuiID
+        +SourceParentId : ImGuiID
+    }
+    class C_0007544583116093980020["ImGuiOnceUponAFrame"]
+    class C_0007544583116093980020 {
+        +ImGuiOnceUponAFrame() void
+        +operator bool() [const] bool
+        +RefFrame : int
+    }
+    class C_0014295536191548020459["ImVector&lt;ImGuiTextFilterItem&gt;"]
+    class C_0014295536191548020459 {
+    }
+    class C_0014167510190179788571["ImGuiTextFilter"]
+    class C_0014167510190179788571 {
+        +ImGuiTextFilter(const char * default_filter = "") void
+        +Build() void
+        +Clear() void
+        +Draw(const char * label = "Filter") bool
+        +Draw(const char * label, float width) bool
+        +DrawWithHint(const char * label = "Filter", const char * hint = "incl -excl") bool
+        +IsActive() [const] bool
+        +PassFilter(const char * text, const char * text_end = __null) [const] bool
+        +InputBuf : char[256]
+        +_CountExclude : int
+        +_Items : ImVector&lt;ImGuiTextFilterItem&gt;
+    }
+    class C_0013830872823886324364["ImVector&lt;char&gt;"]
+    class C_0013830872823886324364 {
+    }
+    class C_0003366323848114970456["ImGuiTextBuffer"]
+    class C_0003366323848114970456 {
+        +ImGuiTextBuffer() void
+        +operator[](int i) [const] char
+        +append(const char * str, const char * str_end = __null) void
+        +appendf(const char * fmt) void
+        +appendfv(const char * fmt, __va_list_tag * args) void
+        +begin() [const] const char *
+        +c_str() [const] const char *
+        +clear() void
+        +empty() [const] bool
+        +end() [const] const char *
+        +reserve(int capacity) void
+        +resize(int size) void
+        +size() [const] int
+        +Buf : ImVector&lt;char&gt;
+        +EmptyString : char[1]
+    }
+    class C_0004474924194866692762["ImGuiStoragePair"]
+    class C_0004474924194866692762 {
+        +ImGuiStoragePair(ImGuiID _key, int _val) void
+        +ImGuiStoragePair(ImGuiID _key, float _val) void
+        +ImGuiStoragePair(ImGuiID _key, void * _val) void
+        + : ImGuiStoragePair::&lpar;&rpar;
+        +key : ImGuiID
+    }
+    class C_0001048397446750487755["ImGuiStoragePair::&lpar;&rpar;"]
+    class C_0001048397446750487755 {
+        +val_f : float
+        +val_i : int
+        +val_p : void *
+    }
+    class C_0016984491967803751636["ImVector&lt;ImGuiStoragePair&gt;"]
+    class C_0016984491967803751636 {
+    }
+    class C_0015115553131451351423["ImGuiStorage"]
+    class C_0015115553131451351423 {
+        +BuildSortByKey() void
+        +Clear() void
+        +GetBool(ImGuiID key, bool default_val = false) [const] bool
+        +GetBoolRef(ImGuiID key, bool default_val = false) bool *
+        +GetFloat(ImGuiID key, float default_val = 0.0f) [const] float
+        +GetFloatRef(ImGuiID key, float default_val = 0.0f) float *
+        +GetInt(ImGuiID key, int default_val = 0) [const] int
+        +GetIntRef(ImGuiID key, int default_val = 0) int *
+        +GetVoidPtr(ImGuiID key) [const] void *
+        +GetVoidPtrRef(ImGuiID key, void * default_val = __null) void **
+        +SetAllInt(int val) void
+        +SetBool(ImGuiID key, bool val) void
+        +SetFloat(ImGuiID key, float val) void
+        +SetInt(ImGuiID key, int val) void
+        +SetVoidPtr(ImGuiID key, void * val) void
+        +Data : ImVector&lt;ImGuiStoragePair&gt;
+    }
+    class C_0004624184496866342695["ImSmallStack_&lt;T,int Capacity,SZ_T=ImU16&gt;"]
+    class C_0004624184496866342695 {
+        +back() T &
+        +capacity() [const] int
+        +clear() void
+        +pop_back() void
+        +push_back(const T & v) void
+        +LocalData : T[]
+        +Size : SZ_T
+    }
+    class C_0009290860236044542111["ImGuiListClipperFlags_"]
+    class C_0009290860236044542111 {
+        <<enumeration>>
+        ImGuiListClipperFlags_None
+        ImGuiListClipperFlags_NoSetTableRowCounters
+    }
+    class C_0007430123381961615314["ImGuiListClipper"]
+    class C_0007430123381961615314 {
+        +ImGuiListClipper() void
+        +~ImGuiListClipper() void
+        +Begin(int items_count, float items_height = -1.0f) void
+        +End() void
+        +IncludeItemByIndex(int item_index) void
+        +IncludeItemsByIndex(int item_begin, int item_end) void
+        +SeekCursorForItem(int item_index) void
+        +Step() bool
+        +Ctx : ImGuiContext *
+        +DisplayEnd : int
+        +DisplayStart : int
+        +Flags : ImGuiListClipperFlags
+        +ItemsCount : int
+        +ItemsHeight : float
+        +StartPosY : double
+        +StartSeekOffsetY : double
+        +TempData : void *
+        +UserIndex : int
+    }
+    class C_0013983533452038736977["ImColor"]
+    class C_0013983533452038736977 {
+        +ImColor() void
+        +ImColor(float r, float g, float b, float a = 1.0f) void
+        +ImColor(const ImVec4 & col) void
+        +ImColor(int r, int g, int b, int a = 255) void
+        +ImColor(ImU32 rgba) void
+        +HSV(float h, float s, float v, float a = 1.0f) ImColor$
+        +SetHSV(float h, float s, float v, float a = 1.0f) void
+        +operator ImVec4() [const] ImVec4
+        +operator unsigned int() [const] ImU32
+        +Value : ImVec4
+    }
+    class C_0018147147849927174332["ImGuiMultiSelectFlags_"]
+    class C_0018147147849927174332 {
+        <<enumeration>>
+        ImGuiMultiSelectFlags_None
+        ImGuiMultiSelectFlags_SingleSelect
+        ImGuiMultiSelectFlags_NoSelectAll
+        ImGuiMultiSelectFlags_NoRangeSelect
+        ImGuiMultiSelectFlags_NoAutoSelect
+        ImGuiMultiSelectFlags_NoAutoClear
+        ImGuiMultiSelectFlags_NoAutoClearOnReselect
+        ImGuiMultiSelectFlags_BoxSelect1d
+        ImGuiMultiSelectFlags_BoxSelect2d
+        ImGuiMultiSelectFlags_BoxSelectNoScroll
+        ImGuiMultiSelectFlags_ClearOnEscape
+        ImGuiMultiSelectFlags_ClearOnClickVoid
+        ImGuiMultiSelectFlags_ScopeWindow
+        ImGuiMultiSelectFlags_ScopeRect
+        ImGuiMultiSelectFlags_SelectOnAuto
+        ImGuiMultiSelectFlags_SelectOnClickAlways
+        ImGuiMultiSelectFlags_SelectOnClickRelease
+        ImGuiMultiSelectFlags_NavWrapX
+        ImGuiMultiSelectFlags_NoSelectOnRightClick
+        ImGuiMultiSelectFlags_SelectOnMask_
+        ImGuiMultiSelectFlags_CheckboxMode_
+        ImGuiMultiSelectFlags_SelectOnClick
+    }
+    class C_0011711182722645480840["ImVector&lt;ImGuiSelectionRequest&gt;"]
+    class C_0011711182722645480840 {
+    }
+    class C_0003572472018319378369["ImGuiMultiSelectIO"]
+    class C_0003572472018319378369 {
+        +ItemsCount : int
+        +NavIdItem : ImGuiSelectionUserData
+        +NavIdSelected : bool
+        +RangeSrcItem : ImGuiSelectionUserData
+        +RangeSrcReset : bool
+        +Requests : ImVector&lt;ImGuiSelectionRequest&gt;
+    }
+    class C_0000049432320602179472["ImGuiSelectionRequestType"]
+    class C_0000049432320602179472 {
+        <<enumeration>>
+        ImGuiSelectionRequestType_None
+        ImGuiSelectionRequestType_SetAll
+        ImGuiSelectionRequestType_SetRange
+    }
+    class C_0004105633005983711091["ImGuiSelectionRequest"]
+    class C_0004105633005983711091 {
+        +RangeDirection : ImS8
+        +RangeFirstItem : ImGuiSelectionUserData
+        +RangeLastItem : ImGuiSelectionUserData
+        +Selected : bool
+        +Type : ImGuiSelectionRequestType
+    }
+    class C_0012082440548262297267["ImGuiSelectionBasicStorage"]
+    class C_0012082440548262297267 {
+        +ImGuiSelectionBasicStorage() void
+        +ApplyRequests(ImGuiMultiSelectIO * ms_io) void
+        +Clear() void
+        +Contains(ImGuiID id) [const] bool
+        +GetNextSelectedItem(void ** opaque_it, ImGuiID * out_id) bool
+        +GetStorageIdFromIndex(int idx) ImGuiID
+        +SetItemSelected(ImGuiID id, bool selected) void
+        +Swap(ImGuiSelectionBasicStorage & r) void
+        +AdapterIndexToStorageId : ImGuiID &lpar;*&rpar;&lpar;ImGuiSelectionBasicStorage *,int&rpar;
+        +PreserveOrder : bool
+        +Size : int
+        +UserData : void *
+        +_SelectionOrder : int
+        +_Storage : ImGuiStorage
+    }
+    class C_0002347876310663132702["ImGuiSelectionExternalStorage"]
+    class C_0002347876310663132702 {
+        +ImGuiSelectionExternalStorage() void
+        +ApplyRequests(ImGuiMultiSelectIO * ms_io) void
+        +AdapterSetItemSelected : void &lpar;*&rpar;&lpar;ImGuiSelectionExternalStorage *,int,bool&rpar;
+        +UserData : void *
+    }
+    class C_0011798351365154694063["ImDrawCmd"]
+    class C_0011798351365154694063 {
+        +ImDrawCmd() void
+        +GetTexID() [const] ImTextureID
+        +ClipRect : ImVec4
+        +ElemCount : unsigned int
+        +IdxOffset : unsigned int
+        +TexRef : ImTextureRef
+        +UserCallback : ImDrawCallback
+        +UserCallbackData : void *
+        +UserCallbackDataOffset : int
+        +UserCallbackDataSize : int
+        +VtxOffset : unsigned int
+    }
+    class C_0005134924702469605015["ImDrawVert"]
+    class C_0005134924702469605015 {
+        +col : ImU32
+        +pos : ImVec2
+        +uv : ImVec2
+    }
+    class C_0004836110477701461133["ImDrawCmdHeader"]
+    class C_0004836110477701461133 {
+        +ClipRect : ImVec4
+        +TexRef : ImTextureRef
+        +VtxOffset : unsigned int
+    }
+    class C_0009964765385697312098["ImVector&lt;ImDrawCmd&gt;"]
+    class C_0009964765385697312098 {
+    }
+    class C_0011582436895822534110["ImVector&lt;ImDrawIdx&gt;"]
+    class C_0011582436895822534110 {
+    }
+    class C_0015777797767686423734["ImDrawChannel"]
+    class C_0015777797767686423734 {
+        +_CmdBuffer : ImVector&lt;ImDrawCmd&gt;
+        +_IdxBuffer : ImVector&lt;ImDrawIdx&gt;
+    }
+    class C_0008655447333683829971["ImVector&lt;ImDrawChannel&gt;"]
+    class C_0008655447333683829971 {
+    }
+    class C_0005088128771069141848["ImDrawListSplitter"]
+    class C_0005088128771069141848 {
+        +ImDrawListSplitter() void
+        +~ImDrawListSplitter() void
+        +Clear() void
+        +ClearFreeMemory() void
+        +Merge(ImDrawList * draw_list) void
+        +SetCurrentChannel(ImDrawList * draw_list, int channel_idx) void
+        +Split(ImDrawList * draw_list, int count) void
+        +_Channels : ImVector&lt;ImDrawChannel&gt;
+        +_Count : int
+        +_Current : int
+    }
+    class C_0006867132444564626284["ImDrawFlags_"]
+    class C_0006867132444564626284 {
+        <<enumeration>>
+        ImDrawFlags_None
+        ImDrawFlags_RoundTopLeft
+        ImDrawFlags_RoundTopRight
+        ImDrawFlags_RoundBottomLeft
+        ImDrawFlags_RoundBottomRight
+        ImDrawFlags_RoundNone
+        ImDrawFlags_RoundAll
+        ImDrawFlags_RoundTop
+        ImDrawFlags_RoundBottom
+        ImDrawFlags_RoundLeft
+        ImDrawFlags_RoundRight
+        ImDrawFlags_Closed
+        ImDrawFlags_JoinMiter
+        ImDrawFlags_CapSquare
+        ImDrawFlags_AAFill
+        ImDrawFlags_AALines
+        ImDrawFlags_AALineEnds
+        ImDrawFlags_StrokeInside
+        ImDrawFlags_StrokeCenter
+        ImDrawFlags_StrokeCenterBiased
+        ImDrawFlags_StrokeOutside
+        ImDrawFlags_StrokeLegacy
+        ImDrawFlags_TextNoPixelSnap
+        ImDrawFlags_UseTexForRoundCorners
+        ImDrawFlags_UseVtxOffset
+        ImDrawFlags_AllowTexForRoundCorners_
+        ImDrawFlags_RoundMask_
+        ImDrawFlags_AllowInPushScope_
+        ImDrawFlags_AllowInFrameScope_
+        ImDrawFlags_StrokeMask_
+        ImDrawFlags_InvalidMask_
+        ImDrawFlags_RoundCornersTopLeft
+        ImDrawFlags_RoundCornersTopRight
+        ImDrawFlags_RoundCornersBottomLeft
+        ImDrawFlags_RoundCornersBottomRight
+        ImDrawFlags_RoundCornersNone
+        ImDrawFlags_RoundCornersAll
+        ImDrawFlags_RoundCornersTop
+        ImDrawFlags_RoundCornersBottom
+        ImDrawFlags_RoundCornersLeft
+        ImDrawFlags_RoundCornersRight
+        ImDrawFlags_RoundCornersMask_
+    }
+    class C_0009471690767333703623["ImVector&lt;ImDrawVert&gt;"]
+    class C_0009471690767333703623 {
+    }
+    class C_0015440416510767548453["ImVector&lt;ImVec2&gt;"]
+    class C_0015440416510767548453 {
+    }
+    class C_0002849351513573831191["ImVector&lt;ImVec4&gt;"]
+    class C_0002849351513573831191 {
+    }
+    class C_0001871288954282419329["ImVector&lt;ImTextureRef&gt;"]
+    class C_0001871288954282419329 {
+    }
+    class C_0012749318122479853214["ImVector&lt;ImU8&gt;"]
+    class C_0012749318122479853214 {
+    }
+    class C_0015891078690184554572["ImSmallStack_&lt;ImDrawFlags,3&gt;"]
+    class C_0015891078690184554572 {
+    }
+    class C_0007043218939190558953["ImDrawList"]
+    class C_0007043218939190558953 {
+        +ImDrawList(ImDrawListSharedData * shared_data) void
+        +~ImDrawList() void
+        +AddBezierCubic(const ImVec2 & p1, const ImVec2 & p2, const ImVec2 & p3, const ImVec2 & p4, ImU32 col, float thickness, int num_segments = 0, ImDrawFlags flags = 0) void
+        +AddBezierQuadratic(const ImVec2 & p1, const ImVec2 & p2, const ImVec2 & p3, ImU32 col, float thickness, int num_segments = 0, ImDrawFlags flags = 0) void
+        +AddCallback(ImDrawCallback callback, void * userdata = __null, size_t userdata_size = 0) void
+        +AddCircle(const ImVec2 & center, float radius, ImU32 col, int num_segments = 0, float thickness = 1.0f, ImDrawFlags flags = 0) void
+        +AddCircleFilled(const ImVec2 & center, float radius, ImU32 col, int num_segments = 0) void
+        +AddConcavePolyFilled(const ImVec2 * points, int num_points, ImU32 col) void
+        +AddConvexPolyFilled(const ImVec2 * points, int num_points, ImU32 col, ImDrawFlags flags = 0) void
+        +AddDrawCmd() void
+        +AddEllipse(const ImVec2 & center, const ImVec2 & radius, ImU32 col, float rot = 0.0f, int num_segments = 0, float thickness = 1.0f, ImDrawFlags flags = 0) void
+        +AddEllipseFilled(const ImVec2 & center, const ImVec2 & radius, ImU32 col, float rot = 0.0f, int num_segments = 0) void
+        +AddImage(ImTextureRef tex_ref, const ImVec2 & p_min, const ImVec2 & p_max, const ImVec2 & uv_min = ImVec2&lpar;0, 0&rpar;, const ImVec2 & uv_max = ImVec2&lpar;1, 1&rpar;, ImU32 col = &lpar;&lpar;&lpar;ImU32&rpar;&lpar;A&rpar;&lt;&lt;IM_COL32_A_SHIFT&rpar; | &lpar;&lpar;ImU32&rpar;&lpar;B&rpar;&lt;&lt;IM_COL32_B_SHIFT&rpar; | &lpar;&lpar;ImU32&rpar;&lpar;G&rpar;&lt;&lt;IM_COL32_G_SHIFT&rpar; | &lpar;&lpar;ImU32&rpar;&lpar;R&rpar;&lt;&lt;IM_COL32_R_SHIFT&rpar;&rpar;) void
+        +AddImageQuad(ImTextureRef tex_ref, const ImVec2 & p1, const ImVec2 & p2, const ImVec2 & p3, const ImVec2 & p4, const ImVec2 & uv1 = ImVec2&lpar;0, 0&rpar;, const ImVec2 & uv2 = ImVec2&lpar;1, 0&rpar;, const ImVec2 & uv3 = ImVec2&lpar;1, 1&rpar;, const ImVec2 & uv4 = ImVec2&lpar;0, 1&rpar;, ImU32 col = &lpar;&lpar;&lpar;ImU32&rpar;&lpar;A&rpar;&lt;&lt;IM_COL32_A_SHIFT&rpar; | &lpar;&lpar;ImU32&rpar;&lpar;B&rpar;&lt;&lt;IM_COL32_B_SHIFT&rpar; | &lpar;&lpar;ImU32&rpar;&lpar;G&rpar;&lt;&lt;IM_COL32_G_SHIFT&rpar; | &lpar;&lpar;ImU32&rpar;&lpar;R&rpar;&lt;&lt;IM_COL32_R_SHIFT&rpar;&rpar;) void
+        +AddImageRounded(ImTextureRef tex_ref, const ImVec2 & p_min, const ImVec2 & p_max, const ImVec2 & uv_min, const ImVec2 & uv_max, ImU32 col, float rounding, ImDrawFlags flags = 0) void
+        +AddLine(const ImVec2 & p1, const ImVec2 & p2, ImU32 col, float thickness = 1.0f, ImDrawFlags flags = 0) void
+        +AddLineH(float min_x, float max_x, float y, ImU32 col, float thickness = 1.0f, ImDrawFlags flags = 0) void
+        +AddLineV(float x, float min_y, float max_y, ImU32 col, float thickness = 1.0f, ImDrawFlags flags = 0) void
+        +AddNgon(const ImVec2 & center, float radius, ImU32 col, int num_segments, float thickness = 1.0f, ImDrawFlags flags = 0) void
+        +AddNgonFilled(const ImVec2 & center, float radius, ImU32 col, int num_segments) void
+        +AddPolyline(const ImVec2 * points, int num_points, ImU32 col, float thickness, ImDrawFlags flags = 0) void
+        +AddPolyline(const ImVec2 * points, int num_points, ImU32 col, ImDrawFlags flags, float thickness) void
+        +AddQuad(const ImVec2 & p1, const ImVec2 & p2, const ImVec2 & p3, const ImVec2 & p4, ImU32 col, float thickness = 1.0f, ImDrawFlags flags = 0) void
+        +AddQuadFilled(const ImVec2 & p1, const ImVec2 & p2, const ImVec2 & p3, const ImVec2 & p4, ImU32 col) void
+        +AddRect(const ImVec2 & p_min, const ImVec2 & p_max, ImU32 col, float rounding, ImDrawFlags flags, float thickness) void
+        +AddRect(const ImVec2 & p_min, const ImVec2 & p_max, ImU32 col, float rounding = 0.0f, float thickness = 1.0f, ImDrawFlags flags = 0) void
+        +AddRectFilled(const ImVec2 & p_min, const ImVec2 & p_max, ImU32 col, float rounding = 0.0f, ImDrawFlags flags = 0) void
+        +AddRectFilledMultiColor(const ImVec2 & p_min, const ImVec2 & p_max, ImU32 col_upr_left, ImU32 col_upr_right, ImU32 col_bot_right, ImU32 col_bot_left) void
+        +AddText(const ImVec2 & pos, ImU32 col, const char * text_begin, const char * text_end = __null) void
+        +AddText(ImFont * font, float font_size, const ImVec2 & pos, ImU32 col, const char * text_begin, const char * text_end = __null, float wrap_width = 0.0f, const ImVec4 * cpu_fine_clip_rect = __null) void
+        +AddTriangle(const ImVec2 & p1, const ImVec2 & p2, const ImVec2 & p3, ImU32 col, float thickness = 1.0f, ImDrawFlags flags = 0) void
+        +AddTriangleFilled(const ImVec2 & p1, const ImVec2 & p2, const ImVec2 & p3, ImU32 col) void
+        +ChannelsMerge() void
+        +ChannelsSetCurrent(int n) void
+        +ChannelsSplit(int count) void
+        +CloneOutput() [const] ImDrawList *
+        +GetClipRectMax() [const] ImVec2
+        +GetClipRectMin() [const] ImVec2
+        +PathArcTo(const ImVec2 & center, float radius, float a_min, float a_max, int num_segments = 0) void
+        +PathArcToFast(const ImVec2 & center, float radius, int a_min_of_12, int a_max_of_12) void
+        +PathBezierCubicCurveTo(const ImVec2 & p2, const ImVec2 & p3, const ImVec2 & p4, int num_segments = 0) void
+        +PathBezierQuadraticCurveTo(const ImVec2 & p2, const ImVec2 & p3, int num_segments = 0) void
+        +PathClear() void
+        +PathEllipticalArcTo(const ImVec2 & center, const ImVec2 & radius, float rot, float a_min, float a_max, int num_segments = 0) void
+        +PathFillConcave(ImU32 col) void
+        +PathFillConvex(ImU32 col, ImDrawFlags flags = 0) void
+        +PathLineTo(const ImVec2 & pos) void
+        +PathLineToMergeDuplicate(const ImVec2 & pos) void
+        +PathRect(const ImVec2 & rect_min, const ImVec2 & rect_max, float rounding = 0.0f, ImDrawFlags flags = 0) void
+        +PathStroke(ImU32 col, float thickness = 1.0f, ImDrawFlags flags = 0) void
+        +PathStroke(ImU32 col, ImDrawFlags flags, float thickness) void
+        +PopClipRect() void
+        +PopDrawFlag() void
+        +PopTexture() void
+        +PopTextureID() void
+        +PrimQuadUV(const ImVec2 & a, const ImVec2 & b, const ImVec2 & c, const ImVec2 & d, const ImVec2 & uv_a, const ImVec2 & uv_b, const ImVec2 & uv_c, const ImVec2 & uv_d, ImU32 col) void
+        +PrimRect(const ImVec2 & a, const ImVec2 & b, ImU32 col) void
+        +PrimRectUV(const ImVec2 & a, const ImVec2 & b, const ImVec2 & uv_a, const ImVec2 & uv_b, ImU32 col) void
+        +PrimReserve(int idx_count, int vtx_count) void
+        +PrimUnreserve(int idx_count, int vtx_count) void
+        +PrimVtx(const ImVec2 & pos, const ImVec2 & uv, ImU32 col) void
+        +PrimWriteIdx(ImDrawIdx idx) void
+        +PrimWriteVtx(const ImVec2 & pos, const ImVec2 & uv, ImU32 col) void
+        +PushClipRect(const ImVec2 & clip_rect_min, const ImVec2 & clip_rect_max, bool intersect_with_current_clip_rect = false) void
+        +PushClipRectFullScreen() void
+        +PushDrawFlag(ImDrawFlags flags, bool enabled) void
+        +PushTexture(ImTextureRef tex_ref) void
+        +PushTextureID(ImTextureRef tex_ref) void
+        +_AddLine(const ImVec2 & p1, const ImVec2 & p2, ImU32 col, float thickness, ImDrawFlags flags) void
+        +_AddPolyline(const ImVec2 * points, int num_points, ImU32 col, float thickness, ImDrawFlags flags, float max_inner_offset) void
+        +_AddRectBaked(const ImVec2 & p_min, const ImVec2 & p_max, ImU32 col, float r, float t, const ImVec4 & tex_uvs, ImDrawFlags flags) void
+        +_AddRectFilledBaked(const ImVec2 & p_min, const ImVec2 & p_max, ImU32 col, float r, const ImVec4 & tex_uvs, ImDrawFlags flags) void
+        +_AddRectTinyRounding(const ImVec2 & p_min, const ImVec2 & p_max, ImU32 col, float rounding, float thickness, ImDrawFlags flags) void
+        +_CalcCircleAutoSegmentCount(float radius) [const] int
+        +_CalculateCenterBiasedOffset(float thickness) float
+        +_ClearFreeMemory() void
+        +_OnChangedClipRect() void
+        +_OnChangedTexture() void
+        +_OnChangedVtxOffset() void
+        +_PathArcToFastEx(const ImVec2 & center, float radius, int a_min_sample, int a_max_sample, int a_step) void
+        +_PathArcToN(const ImVec2 & center, float radius, float a_min, float a_max, int num_segments) void
+        +_PopUnusedDrawCmd() void
+        +_ResetForNewFrame() void
+        +_SelectLineTexture(float screen_thickness, ImVec2 * out_uv0, ImVec2 * out_uv1, float * out_fringe, ImDrawFlags flags) void
+        +_SetDrawListSharedData(ImDrawListSharedData * data) void
+        +_SetPixelDensity(float pixel_density) void
+        +_SetTexture(ImTextureRef tex_ref) void
+        +_TryMergeDrawCmds() void
+        +CmdBuffer : ImVector&lt;ImDrawCmd&gt;
+        +Flags : ImDrawFlags
+        +IdxBuffer : ImVector&lt;ImDrawIdx&gt;
+        +VtxBuffer : ImVector&lt;ImDrawVert&gt;
+        +_CallbacksDataBuf : ImVector&lt;ImU8&gt;
+        +_ClipRectStack : ImVector&lt;ImVec4&gt;
+        +_CmdHeader : ImDrawCmdHeader
+        +_Data : ImDrawListSharedData *
+        +_DrawFlagsStack : ImSmallStack_&lt;ImDrawFlags,3&gt;
+        +_FringeScale : float
+        +_FringeScaleIsInteger : bool
+        +_IdxWritePtr : ImDrawIdx *
+        +_InvFringeScale : float
+        +_OwnerName : const char *
+        +_Path : ImVector&lt;ImVec2&gt;
+        +_Splitter : ImDrawListSplitter
+        +_TextureStack : ImVector&lt;ImTextureRef&gt;
+        +_VtxCurrentIdx : unsigned int
+        +_VtxWritePtr : ImDrawVert *
+    }
+    class C_0012065472576974270835["ImVector&lt;ImDrawList *&gt;"]
+    class C_0012065472576974270835 {
+    }
+    class C_0001450616193407029189["ImVector&lt;ImTextureData *&gt;"]
+    class C_0001450616193407029189 {
+    }
+    class C_0006128891640536946199["ImDrawData"]
+    class C_0006128891640536946199 {
+        +ImDrawData() void
+        +AddDrawList(ImDrawList * draw_list) void
+        +Clear() void
+        +DeIndexAllBuffers() void
+        +ScaleClipRects(const ImVec2 & fb_scale) void
+        +CmdLists : ImVector&lt;ImDrawList *&gt;
+        +CmdListsCount : int
+        +DisplayPos : ImVec2
+        +DisplaySize : ImVec2
+        +FrameCount : int
+        +FramebufferScale : ImVec2
+        +OwnerViewport : ImGuiViewport *
+        +Textures : ImVector&lt;ImTextureData *&gt; *
+        +TotalIdxCount : int
+        +TotalVtxCount : int
+        +Valid : bool
+    }
+    class C_0012861478940966982949["ImTextureFormat"]
+    class C_0012861478940966982949 {
+        <<enumeration>>
+        ImTextureFormat_RGBA32
+        ImTextureFormat_Alpha8
+    }
+    class C_0013685234474398069557["ImTextureStatus"]
+    class C_0013685234474398069557 {
+        <<enumeration>>
+        ImTextureStatus_OK
+        ImTextureStatus_Destroyed
+        ImTextureStatus_WantCreate
+        ImTextureStatus_WantUpdates
+        ImTextureStatus_WantDestroy
+    }
+    class C_0012174816777534788401["ImTextureRect"]
+    class C_0012174816777534788401 {
+        +h : unsigned short
+        +w : unsigned short
+        +x : unsigned short
+        +y : unsigned short
+    }
+    class C_0000006719864014660699["ImVector&lt;ImTextureRect&gt;"]
+    class C_0000006719864014660699 {
+    }
+    class C_0000612504937351809831["ImTextureData"]
+    class C_0000612504937351809831 {
+        +ImTextureData() void
+        +~ImTextureData() void
+        +Create(ImTextureFormat format, int w, int h) void
+        +DestroyPixels() void
+        +GetPitch() [const] int
+        +GetPixels() void *
+        +GetPixelsAt(int x, int y) void *
+        +GetSizeInBytes() [const] int
+        +GetTexID() [const] ImTextureID
+        +GetTexRef() ImTextureRef
+        +SetStatus(ImTextureStatus status) void
+        +SetTexID(ImTextureID tex_id) void
+        +BackendUserData : void *
+        +BytesPerPixel : int
+        +Format : ImTextureFormat
+        +Height : int
+        +Pixels : unsigned char *
+        +QueueUserData : void *
+        +RefCount : unsigned short
+        +Status : ImTextureStatus
+        +TexID : ImTextureID
+        +UniqueID : int
+        +UnusedFrames : int
+        +UpdateRect : ImTextureRect
+        +Updates : ImVector&lt;ImTextureRect&gt;
+        +UseColors : bool
+        +UsedRect : ImTextureRect
+        +WantDestroyNextFrame : bool
+        +Width : int
+    }
+    class C_0004255185483531253650["ImFontConfig"]
+    class C_0004255185483531253650 {
+        +ImFontConfig() void
+        +DstFont : ImFont *
+        +EllipsisChar : ImWchar
+        +ExtraSizeScale : float
+        +Flags : ImFontFlags
+        +FontData : void *
+        +FontDataOwnedByAtlas : bool
+        +FontDataSize : int
+        +FontLoader : const ImFontLoader *
+        +FontLoaderData : void *
+        +FontLoaderFlags : unsigned int
+        +FontNo : ImU32
+        +GlyphExcludeRanges : const ImWchar *
+        +GlyphExtraAdvanceX : float
+        +GlyphMaxAdvanceX : float
+        +GlyphMinAdvanceX : float
+        +GlyphOffset : ImVec2
+        +GlyphRanges : const ImWchar *
+        +MergeMode : bool
+        +Name : char[40]
+        +OversampleH : ImS8
+        +OversampleV : ImS8
+        +PixelSnapH : bool
+        +PixelSnapV : bool
+        +RasterizerDensity : float
+        +RasterizerMultiply : float
+        +SizePixels : float
+    }
+    class C_0005701254738543081295["ImFontGlyph"]
+    class C_0005701254738543081295 {
+        +ImFontGlyph() void
+        +AdvanceX : float
+        +Codepoint : unsigned int
+        +Colored : unsigned int
+        +PackId : int
+        +SourceIdx : unsigned int
+        +U0 : float
+        +U1 : float
+        +V0 : float
+        +V1 : float
+        +Visible : unsigned int
+        +X0 : float
+        +X1 : float
+        +Y0 : float
+        +Y1 : float
+    }
+    class C_0004550479083123729234["ImVector&lt;ImU32&gt;"]
+    class C_0004550479083123729234 {
+    }
+    class C_0013369216492088436202["ImFontGlyphRangesBuilder"]
+    class C_0013369216492088436202 {
+        +ImFontGlyphRangesBuilder() void
+        +AddChar(ImWchar c) void
+        +AddRanges(const ImWchar * ranges) void
+        +AddText(const char * text, const char * text_end = __null) void
+        +BuildRanges(ImVector&lt;ImWchar&gt; * out_ranges) void
+        +Clear() void
+        +GetBit(size_t n) [const] bool
+        +SetBit(size_t n) void
+        +UsedChars : ImVector&lt;ImU32&gt;
+    }
+    class C_0000875454133899566882["ImFontAtlasRect"]
+    class C_0000875454133899566882 {
+        +ImFontAtlasRect() void
+        +h : unsigned short
+        +uv0 : ImVec2
+        +uv1 : ImVec2
+        +w : unsigned short
+        +x : unsigned short
+        +y : unsigned short
+    }
+    class C_0018227837839397359218["ImFontAtlasFlags_"]
+    class C_0018227837839397359218 {
+        <<enumeration>>
+        ImFontAtlasFlags_None
+        ImFontAtlasFlags_NoPowerOfTwoHeight
+        ImFontAtlasFlags_NoMouseCursors
+        ImFontAtlasFlags_NoBakedLines
+        ImFontAtlasFlags_NoBakedRoundCorners
+    }
+    class C_0005226775520013221966["ImVector&lt;ImFont *&gt;"]
+    class C_0005226775520013221966 {
+    }
+    class C_0014991048444522340883["ImVector&lt;ImFontConfig&gt;"]
+    class C_0014991048444522340883 {
+    }
+    class C_0009719208611411302400["ImVector&lt;ImDrawListSharedData *&gt;"]
+    class C_0009719208611411302400 {
+    }
+    class C_0012516879244947909316["ImFontAtlas"]
+    class C_0012516879244947909316 {
+        +ImFontAtlas() void
+        +~ImFontAtlas() void
+        +AddCustomRect(int width, int height, ImFontAtlasRect * out_r = __null) ImFontAtlasRectId
+        +AddCustomRectFontGlyph(ImFont * font, ImWchar codepoint, int w, int h, float advance_x, const ImVec2 & offset = ImVec2&lpar;0, 0&rpar;) ImFontAtlasRectId
+        +AddCustomRectFontGlyphForSize(ImFont * font, float font_size, ImWchar codepoint, int w, int h, float advance_x, const ImVec2 & offset = ImVec2&lpar;0, 0&rpar;) ImFontAtlasRectId
+        +AddCustomRectRegular(int w, int h) ImFontAtlasRectId
+        +AddFont(const ImFontConfig * font_cfg) ImFont *
+        +AddFontDefault(const ImFontConfig * font_cfg = __null) ImFont *
+        +AddFontDefaultBitmap(const ImFontConfig * font_cfg = __null) ImFont *
+        +AddFontDefaultVector(const ImFontConfig * font_cfg = __null) ImFont *
+        +AddFontFromFileTTF(const char * filename, float size_pixels = 0.0f, const ImFontConfig * font_cfg = __null, const ImWchar * glyph_ranges = __null) ImFont *
+        +AddFontFromMemoryCompressedBase85TTF(const char * compressed_font_data_base85, float size_pixels = 0.0f, const ImFontConfig * font_cfg = __null, const ImWchar * glyph_ranges = __null) ImFont *
+        +AddFontFromMemoryCompressedTTF(const void * compressed_font_data, int compressed_font_data_size, float size_pixels = 0.0f, const ImFontConfig * font_cfg = __null, const ImWchar * glyph_ranges = __null) ImFont *
+        +AddFontFromMemoryTTF(void * font_data, int font_data_size, float size_pixels = 0.0f, const ImFontConfig * font_cfg = __null, const ImWchar * glyph_ranges = __null) ImFont *
+        +Build() bool
+        +CalcCustomRectUV(const ImFontAtlasRect * r, ImVec2 * out_uv_min, ImVec2 * out_uv_max) [const] void
+        +Clear() void
+        +ClearFonts() void
+        +ClearInputData() void
+        +ClearTexData() void
+        +CompactCache() void
+        +GetCustomRect(ImFontAtlasRectId id, ImFontAtlasRect * out_r) [const] bool
+        +GetCustomRectByIndex(ImFontAtlasRectId id) const ImFontAtlasRect *
+        +GetGlyphRangesChineseFull() const ImWchar *
+        +GetGlyphRangesChineseSimplifiedCommon() const ImWchar *
+        +GetGlyphRangesCyrillic() const ImWchar *
+        +GetGlyphRangesDefault() const ImWchar *
+        +GetGlyphRangesGreek() const ImWchar *
+        +GetGlyphRangesJapanese() const ImWchar *
+        +GetGlyphRangesKorean() const ImWchar *
+        +GetGlyphRangesThai() const ImWchar *
+        +GetGlyphRangesVietnamese() const ImWchar *
+        +GetTexDataAsAlpha8(unsigned char ** out_pixels, int * out_width, int * out_height, int * out_bytes_per_pixel = __null) void
+        +GetTexDataAsRGBA32(unsigned char ** out_pixels, int * out_width, int * out_height, int * out_bytes_per_pixel = __null) void
+        +IsBuilt() [const] bool
+        +RemoveCustomRect(ImFontAtlasRectId id) void
+        +RemoveFont(ImFont * font) void
+        +SetFontLoader(const ImFontLoader * font_loader) void
+        +SetTexID(ImTextureRef id) void
+        +SetTexID(ImTextureID id) void
+        + : ImFontAtlas::&lpar;&rpar;
+        +Builder : ImFontAtlasBuilder *
+        +DrawListSharedDatas : ImVector&lt;ImDrawListSharedData *&gt;
+        +Flags : ImFontAtlasFlags
+        +FontLoader : const ImFontLoader *
+        +FontLoaderData : void *
+        +FontLoaderFlags : unsigned int
+        +FontLoaderName : const char *
+        +FontNextUniqueID : int
+        +Fonts : ImVector&lt;ImFont *&gt;
+        +Locked : bool
+        +OwnerContext : ImGuiContext *
+        +RefCount : int
+        +RendererHasTextures : bool
+        +Sources : ImVector&lt;ImFontConfig&gt;
+        +TempRect : ImFontAtlasRect
+        +TexData : ImTextureData *
+        +TexDesiredFormat : ImTextureFormat
+        +TexGlyphPadding : int
+        +TexIsBuilt : bool
+        +TexList : ImVector&lt;ImTextureData *&gt;
+        +TexMaxHeight : int
+        +TexMaxWidth : int
+        +TexMinHeight : int
+        +TexMinWidth : int
+        +TexNextUniqueID : int
+        +TexPixelsUseColors : bool
+        +TexUvScale : ImVec2
+        +TexUvWhitePixel : ImVec2
+        +UserData : void *
+    }
+    class C_0001245741690441127863["ImFontAtlas::&lpar;&rpar;"]
+    class C_0001245741690441127863 {
+        +TexID : ImTextureRef
+        +TexRef : ImTextureRef
+    }
+    class C_0002453343523474309937["ImVector&lt;float&gt;"]
+    class C_0002453343523474309937 {
+    }
+    class C_0004384958841503911190["ImVector&lt;ImU16&gt;"]
+    class C_0004384958841503911190 {
+    }
+    class C_0014640546188552491940["ImVector&lt;ImFontGlyph&gt;"]
+    class C_0014640546188552491940 {
+    }
+    class C_0003987893817151015343["ImFontBaked"]
+    class C_0003987893817151015343 {
+        +ImFontBaked() void
+        +ClearOutputData() void
+        +FindGlyph(ImWchar c) ImFontGlyph *
+        +FindGlyphNoFallback(ImWchar c) ImFontGlyph *
+        +GetCharAdvance(ImWchar c) float
+        +IsGlyphLoaded(ImWchar c) bool
+        +Ascent : float
+        +BakedId : ImGuiID
+        +Descent : float
+        +FallbackAdvanceX : float
+        +FallbackGlyphIndex : int
+        +FontLoaderDatas : void *
+        +Glyphs : ImVector&lt;ImFontGlyph&gt;
+        +IndexAdvanceX : ImVector&lt;float&gt;
+        +IndexLookup : ImVector&lt;ImU16&gt;
+        +LastUsedFrame : int
+        +LoadNoFallback : unsigned int
+        +LoadNoRenderOnLayout : unsigned int
+        +MetricsTotalSurface : unsigned int
+        +OwnerFont : ImFont *
+        +RasterizerDensity : float
+        +Size : float
+        +WantDestroy : unsigned int
+    }
+    class C_0016128123615521842084["ImFontFlags_"]
+    class C_0016128123615521842084 {
+        <<enumeration>>
+        ImFontFlags_None
+        ImFontFlags_NoLoadError
+        ImFontFlags_NoLoadGlyphs
+        ImFontFlags_LockBakedSizes
+        ImFontFlags_ImplicitRefSize
+    }
+    class C_0015771525322244008136["ImVector&lt;ImFontConfig *&gt;"]
+    class C_0015771525322244008136 {
+    }
+    class C_0003563883090932305577["ImFont"]
+    class C_0003563883090932305577 {
+        +ImFont() void
+        +~ImFont() void
+        +AddRemapCodepoint(ImWchar from_codepoint, ImWchar to_codepoint) void
+        +AddRemapCodepointToGlyphIndex(ImWchar from_codepoint, int font_src_idx, int glyph_idx) void
+        +CalcTextSizeA(float size, float max_width, float wrap_width, const char * text_begin, const char * text_end = __null, const char ** out_remaining = __null) ImVec2
+        +CalcWordWrapPosition(float size, const char * text, const char * text_end, float wrap_width) const char *
+        +CalcWordWrapPositionA(float scale, const char * text, const char * text_end, float wrap_width) const char *
+        +ClearOutputData() void
+        +GetDebugName() [const] const char *
+        +GetFontBaked(float font_size, float density = -1.0f) ImFontBaked *
+        +IsGlyphInFont(ImWchar c) bool
+        +IsGlyphRangeUnused(unsigned int c_begin, unsigned int c_last) bool
+        +IsLoaded() [const] bool
+        +RenderChar(ImDrawList * draw_list, float size, const ImVec2 & pos, ImU32 col, ImWchar c, const ImVec4 * cpu_fine_clip = __null) void
+        +RenderText(ImDrawList * draw_list, float size, const ImVec2 & pos, ImU32 col, const ImVec4 & clip_rect, const char * text_begin, const char * text_end, float wrap_width = 0.0f, ImDrawTextFlags flags = 0) void
+        +CurrentRasterizerDensity : float
+        +EllipsisAutoBake : bool
+        +EllipsisChar : ImWchar
+        +FallbackChar : ImWchar
+        +Flags : ImFontFlags
+        +FontId : ImGuiID
+        +LastBaked : ImFontBaked *
+        +LegacySize : float
+        +OwnerAtlas : ImFontAtlas *
+        +RemapPairs : ImGuiStorage
+        +Scale : float
+        +Sources : ImVector&lt;ImFontConfig *&gt;
+        +Used8kPagesMap : ImU8[1]
+    }
+    class C_0000223353994711363714["ImGuiViewportFlags_"]
+    class C_0000223353994711363714 {
+        <<enumeration>>
+        ImGuiViewportFlags_None
+        ImGuiViewportFlags_IsPlatformWindow
+        ImGuiViewportFlags_IsPlatformMonitor
+        ImGuiViewportFlags_OwnedByApp
+    }
+    class C_0009210603161397886921["ImGuiViewport"]
+    class C_0009210603161397886921 {
+        +ImGuiViewport() void
+        +GetCenter() [const] ImVec2
+        +GetWorkCenter() [const] ImVec2
+        +Flags : ImGuiViewportFlags
+        +FramebufferScale : ImVec2
+        +ID : ImGuiID
+        +PlatformHandle : void *
+        +PlatformHandleRaw : void *
+        +Pos : ImVec2
+        +Size : ImVec2
+        +WorkPos : ImVec2
+        +WorkSize : ImVec2
+    }
+    class C_0003096626716081895416["ImGuiPlatformIO"]
+    class C_0003096626716081895416 {
+        +ImGuiPlatformIO() void
+        +ClearPlatformHandlers() void
+        +ClearRendererHandlers() void
+        +DrawCallback_ResetRenderState : ImDrawCallback
+        +DrawCallback_SetSamplerFromTex : ImDrawCallback
+        +DrawCallback_SetSamplerLinear : ImDrawCallback
+        +DrawCallback_SetSamplerNearest : ImDrawCallback
+        +Platform_ClipboardUserData : void *
+        +Platform_GetClipboardTextFn : const char *&lpar;*&rpar;&lpar;ImGuiContext *&rpar;
+        +Platform_ImeUserData : void *
+        +Platform_LocaleDecimalPoint : ImWchar
+        +Platform_OpenInShellFn : bool &lpar;*&rpar;&lpar;ImGuiContext *,const char *&rpar;
+        +Platform_OpenInShellUserData : void *
+        +Platform_SessionDate : int
+        +Platform_SetClipboardTextFn : void &lpar;*&rpar;&lpar;ImGuiContext *,const char *&rpar;
+        +Platform_SetImeDataFn : void &lpar;*&rpar;&lpar;ImGuiContext *,ImGuiViewport *,ImGuiPlatformImeData *&rpar;
+        +Renderer_RenderState : void *
+        +Renderer_TextureMaxHeight : int
+        +Renderer_TextureMaxWidth : int
+        +Textures : ImVector&lt;ImTextureData *&gt;
+    }
+    class C_0004333302482615461923["ImGuiPlatformImeData"]
+    class C_0004333302482615461923 {
+        +ImGuiPlatformImeData() void
+        +InputLineHeight : float
+        +InputPos : ImVec2
+        +ViewportId : ImGuiID
+        +WantTextInput : bool
+        +WantVisible : bool
+    }
+    class C_0000655384407032810836["ImDrawListFlags_"]
+    class C_0000655384407032810836 {
+        <<enumeration>>
+        ImDrawListFlags_None
+        ImDrawListFlags_AntiAliasedFill
+        ImDrawListFlags_AntiAliasedLines
+        ImDrawListFlags_AntiAliasedLinesUseTex
+        ImDrawListFlags_AllowVtxOffset
+        ImDrawListFlags_TextNoPixelSnap
+    }
+    class C_0005853264372184540259["ImGui_ImplOpenGL3_RenderState"]
+    class C_0005853264372184540259 {
+        +CurrentSampler : unsigned int
+        +CurrentTexParameterFilter : unsigned int
+        +UseBindSampler : bool
+        +UseTexParameterFilter : bool
+    }
+    class C_0005156202374058773838["BenchmarkCapture"]
+    class C_0005156202374058773838 {
+        +drawnChunks : std::uint64_t
+        +faceCullingEnabled : bool
+        +frameAvg : double
+        +frameP95 : double
+        +frustumEnabled : bool
+        +frustumRejected : std::uint64_t
+        +gpuAvg : double
+        +gpuP95 : double
+        +greedyMeshingEnabled : bool
+        +horizonEnabled : bool
+        +horizonRejected : std::uint64_t
+        +meshAvg : double
+        +meshGeometryValid : bool
+        +meshIndices : std::uint64_t
+        +meshJobsPerSecond : double
+        +meshP95 : double
+        +meshQuads : std::uint64_t
+        +meshVertices : std::uint64_t
+        +singleThreaded : bool
+        +updateAvg : double
+        +updateP95 : double
+        +valid : bool
+        +viewDistance : int
+    }
+    class C_0003814785141613724611["ImGuiTextFilterItem"]
+    class C_0003814785141613724611 {
+    }
+    class C_0003884191943987116786["ImFontAtlasBuilder"]
+    class C_0003884191943987116786 {
+    }
+    class C_0006761674829871321807["ImFontLoader"]
+    class C_0006761674829871321807 {
+    }
+    class C_0008778555029687894679["ImGuiContext"]
+    class C_0008778555029687894679 {
+    }
+    class C_0013121967087840993840["GLFWmonitor"]
+    class C_0013121967087840993840 {
+    }
+    class C_0014704053094806871321["ImDrawListSharedData"]
+    class C_0014704053094806871321 {
+    }
+    C_0006804677347293000401 ..> C_0012108482512647188461 : 
+    C_0006804677347293000401 ()-- C_0004104327155540335405 : 
     C_0005049148943034209802 ..> C_0014899929896336503560 : 
+    C_0005049148943034209802 ..> C_0006804677347293000401 : 
     C_0002773998954947599944 o-- C_0001873370130499785759 : +vertices
     C_0009727957313001807244 ..> C_0001873370130499785759 : 
     C_0009727957313001807244 ..|> C_0015118057123430156612 : 
@@ -285,6 +2640,7 @@ classDiagram
     C_0011116618673378011020 o-- C_0005533647331416267481 : -vao_
     C_0011116618673378011020 o-- C_0009727957313001807244 : -vbo_
     C_0011116618673378011020 o-- C_0004105051469622735371 : -ebo_
+    C_0011116618673378011020 --> C_0015878448686437592811 : -gpuMemoryLease_
     C_0012015422890616529415 o-- C_0016875631551870229693 : +blocks
     C_0012015422890616529415 o-- C_0000310873427179874210 : +biome
     C_0012015422890616529415 o-- C_0005432897812664549020 : +landform
@@ -298,19 +2654,236 @@ classDiagram
     C_0003408262556741368811 ..> C_0004761464329442714065 : 
     C_0003408262556741368811 ..> C_0014899929896336503560 : 
     C_0003408262556741368811 ..> C_0005049148943034209802 : 
+    C_0003408262556741368811 ..> C_0012108482512647188461 : 
     C_0003408262556741368811 o-- C_0001417863006499570610 : -chunkCoord_
     C_0003408262556741368811 o-- C_0002305738170309990645 : -state_
     C_0003408262556741368811 o-- C_0016875631551870229693 : -blocks_
     C_0003408262556741368811 o-- C_0011116618673378011020 : -chunkMesh_
     C_0003408262556741368811 o-- C_0002773998954947599944 : -pendingMesh_
+    C_0000481315224169739295 ..> C_0004761464329442714065 : 
+    C_0000481315224169739295 ..> C_0016875631551870229693 : 
+    C_0000481315224169739295 --> C_0003408262556741368811 : -chunk_
+    C_0000481315224169739295 --> C_0003408262556741368811 : -nx_
+    C_0000481315224169739295 --> C_0003408262556741368811 : -px_
+    C_0000481315224169739295 --> C_0003408262556741368811 : -nz_
+    C_0000481315224169739295 --> C_0003408262556741368811 : -pz_
+    C_0003057013662121067878 ..> C_0003820774179051396968 : 
+    C_0003057013662121067878 ..> C_0012403729299431337039 : 
+    C_0003057013662121067878 --> C_0000481315224169739295 : -s_
+    C_0003057013662121067878 --> C_0002773998954947599944 : -out_
+    C_0007054560371958435981 --> C_0001873370130499785759 : +verts
+    C_0007054560371958435981 o-- C_0003820774179051396968 : +face
+    C_0011116618673378011020 ()-- C_0015878448686437592811 : 
     C_0009584862300044083326 ..> C_0014899929896336503560 : 
     C_0009584862300044083326 ..> C_0005049148943034209802 : 
     C_0009584862300044083326 ..> C_0004761464329442714065 : 
+    C_0009584862300044083326 ..> C_0002376387892863135593 : 
+    C_0009584862300044083326 ..> C_0016875631551870229693 : 
     C_0009584862300044083326 --> C_0003408262556741368811 : -pendingDeletes_
     C_0009584862300044083326 o-- C_0001417863006499570610 : -chunks_
     C_0009584862300044083326 o-- C_0003408262556741368811 : -chunks_
     C_0009584862300044083326 o-- C_0001417863006499570610 : -uploadQueue_
     C_0009584862300044083326 o-- C_0005842108220030593548 : -terrainGenerator_
+    C_0009584862300044083326 ()-- C_0013098432271715204595 : 
+    C_0003605716991605700936 ..> C_0012108482512647188461 : 
+    C_0002390161330985470178 ..> C_0003605716991605700936 : 
+    C_0002390161330985470178 ..> C_0005509360932162773348 : 
+    C_0002390161330985470178 ..> C_0005049148943034209802 : 
+    C_0002390161330985470178 ..> C_0009584862300044083326 : 
+    C_0002390161330985470178 ..> C_0012108482512647188461 : 
+    C_0009718600809915458328 ..> C_0013137037997763296514 : 
+    C_0002567556207775515354 o-- C_0014523967800356769932 : +lastMesh
+    C_0004531565664247495537 ..> C_0014523967800356769932 : 
+    C_0004531565664247495537 o-- C_0002567556207775515354 : -current_
+    C_0002406601166414210329 ..> C_0009584862300044083326 : 
+    C_0002406601166414210329 ..> C_0002567556207775515354 : 
+    C_0014730324951468066204 o-- C_0005454801534032325639 : +status
+    C_0009076547686988332664 ..> C_0009584862300044083326 : 
+    C_0009076547686988332664 ..> C_0014730324951468066204 : 
+    C_0002959493864219093749 ..> C_0014730324951468066204 : 
+    C_0002959493864219093749 ..> C_0005049148943034209802 : 
+    C_0002959493864219093749 ..> C_0014899929896336503560 : 
+    C_0005569949308948052300 o-- C_0001417863006499570610 : +coord
+    C_0005569949308948052300 --> C_0003408262556741368811 : +chunk
+    C_0003978164807005583507 --> C_0000612504937351809831 : +_TexData
+    C_0012654776286871146784 --> C_0003654583433469720863 : +Specs
+    C_0003654583433469720863 o-- C_0011148453948041068262 : +SortDirection
+    C_0017222341547090171578 ..|> C_0017222341547090171578 : 
+    C_0003927669054485617009 o-- C_0004154694326974958552 : +WindowPadding
+    C_0003927669054485617009 o-- C_0004154694326974958552 : +WindowMinSize
+    C_0003927669054485617009 o-- C_0004154694326974958552 : +WindowTitleAlign
+    C_0003927669054485617009 o-- C_0011084735886282898336 : +WindowMenuButtonPosition
+    C_0003927669054485617009 o-- C_0004154694326974958552 : +FramePadding
+    C_0003927669054485617009 o-- C_0004154694326974958552 : +ItemSpacing
+    C_0003927669054485617009 o-- C_0004154694326974958552 : +ItemInnerSpacing
+    C_0003927669054485617009 o-- C_0004154694326974958552 : +CellPadding
+    C_0003927669054485617009 o-- C_0004154694326974958552 : +TouchExtraPadding
+    C_0003927669054485617009 o-- C_0004154694326974958552 : +TableAngledHeadersTextAlign
+    C_0003927669054485617009 o-- C_0011084735886282898336 : +ColorButtonPosition
+    C_0003927669054485617009 o-- C_0004154694326974958552 : +ButtonTextAlign
+    C_0003927669054485617009 o-- C_0004154694326974958552 : +SelectableTextAlign
+    C_0003927669054485617009 o-- C_0004154694326974958552 : +SeparatorTextAlign
+    C_0003927669054485617009 o-- C_0004154694326974958552 : +SeparatorTextPadding
+    C_0003927669054485617009 o-- C_0004154694326974958552 : +DisplayWindowPadding
+    C_0003927669054485617009 o-- C_0004154694326974958552 : +DisplaySafeAreaPadding
+    C_0003927669054485617009 o-- C_0004154694326974958552 : +SymbolArrowSizeFactor
+    C_0003927669054485617009 o-- "61" C_0011915251363486582223 : +Colors
+    C_0002529884925411634324 ..|> C_0017222341547090171578 : 
+    C_0017917329880291855174 ..> C_0003912077364433944654 : 
+    C_0017917329880291855174 o-- C_0004154694326974958552 : +DisplaySize
+    C_0017917329880291855174 o-- C_0004154694326974958552 : +DisplayFramebufferScale
+    C_0017917329880291855174 --> C_0012516879244947909316 : +Fonts
+    C_0017917329880291855174 --> C_0003563883090932305577 : +FontDefault
+    C_0017917329880291855174 o-- C_0004154694326974958552 : +MouseDelta
+    C_0017917329880291855174 --> C_0008778555029687894679 : +Ctx
+    C_0017917329880291855174 o-- C_0004154694326974958552 : +MousePos
+    C_0017917329880291855174 o-- C_0014282128709844040922 : +MouseSource
+    C_0017917329880291855174 o-- "155" C_0009686165277601049830 : +KeysData
+    C_0017917329880291855174 o-- C_0004154694326974958552 : +MousePosPrev
+    C_0017917329880291855174 o-- "5" C_0004154694326974958552 : +MouseClickedPos
+    C_0017917329880291855174 o-- C_0002529884925411634324 : +InputQueueCharacters
+    C_0015277227945573868181 --> C_0008778555029687894679 : +Ctx
+    C_0015277227945573868181 o-- C_0003912077364433944654 : +EventKey
+    C_0007552332553055088482 o-- C_0004154694326974958552 : +Pos
+    C_0007552332553055088482 o-- C_0004154694326974958552 : +CurrentSize
+    C_0007552332553055088482 o-- C_0004154694326974958552 : +DesiredSize
+    C_0014295536191548020459 ..> C_0003814785141613724611 : 
+    C_0014295536191548020459 ..|> C_0017222341547090171578 : 
+    C_0014167510190179788571 o-- C_0014295536191548020459 : +_Items
+    C_0013830872823886324364 ..|> C_0017222341547090171578 : 
+    C_0003366323848114970456 o-- C_0013830872823886324364 : +Buf
+    C_0004474924194866692762 o-- C_0001048397446750487755 : 
+    C_0016984491967803751636 ..> C_0004474924194866692762 : 
+    C_0016984491967803751636 ..|> C_0017222341547090171578 : 
+    C_0015115553131451351423 o-- C_0016984491967803751636 : +Data
+    C_0007430123381961615314 --> C_0008778555029687894679 : +Ctx
+    C_0013983533452038736977 o-- C_0011915251363486582223 : +Value
+    C_0011711182722645480840 ..> C_0004105633005983711091 : 
+    C_0011711182722645480840 ..|> C_0017222341547090171578 : 
+    C_0003572472018319378369 o-- C_0011711182722645480840 : +Requests
+    C_0004105633005983711091 o-- C_0000049432320602179472 : +Type
+    C_0012082440548262297267 ..> C_0003572472018319378369 : 
+    C_0012082440548262297267 o-- C_0015115553131451351423 : +_Storage
+    C_0002347876310663132702 ..> C_0003572472018319378369 : 
+    C_0011798351365154694063 o-- C_0011915251363486582223 : +ClipRect
+    C_0011798351365154694063 o-- C_0003978164807005583507 : +TexRef
+    C_0005134924702469605015 o-- C_0004154694326974958552 : +pos
+    C_0005134924702469605015 o-- C_0004154694326974958552 : +uv
+    C_0004836110477701461133 o-- C_0011915251363486582223 : +ClipRect
+    C_0004836110477701461133 o-- C_0003978164807005583507 : +TexRef
+    C_0009964765385697312098 ..> C_0011798351365154694063 : 
+    C_0009964765385697312098 ..|> C_0017222341547090171578 : 
+    C_0011582436895822534110 ..|> C_0017222341547090171578 : 
+    C_0015777797767686423734 o-- C_0009964765385697312098 : +_CmdBuffer
+    C_0015777797767686423734 o-- C_0011582436895822534110 : +_IdxBuffer
+    C_0008655447333683829971 ..> C_0015777797767686423734 : 
+    C_0008655447333683829971 ..|> C_0017222341547090171578 : 
+    C_0005088128771069141848 ..> C_0007043218939190558953 : 
+    C_0005088128771069141848 o-- C_0008655447333683829971 : +_Channels
+    C_0009471690767333703623 ..> C_0005134924702469605015 : 
+    C_0009471690767333703623 ..|> C_0017222341547090171578 : 
+    C_0015440416510767548453 ..> C_0004154694326974958552 : 
+    C_0015440416510767548453 ..|> C_0017222341547090171578 : 
+    C_0002849351513573831191 ..> C_0011915251363486582223 : 
+    C_0002849351513573831191 ..|> C_0017222341547090171578 : 
+    C_0001871288954282419329 ..> C_0003978164807005583507 : 
+    C_0001871288954282419329 ..|> C_0017222341547090171578 : 
+    C_0012749318122479853214 ..|> C_0017222341547090171578 : 
+    C_0015891078690184554572 ..|> C_0004624184496866342695 : 
+    C_0007043218939190558953 ..> C_0004154694326974958552 : 
+    C_0007043218939190558953 ..> C_0003978164807005583507 : 
+    C_0007043218939190558953 ..> C_0003563883090932305577 : 
+    C_0007043218939190558953 ..> C_0011915251363486582223 : 
+    C_0007043218939190558953 o-- C_0009964765385697312098 : +CmdBuffer
+    C_0007043218939190558953 o-- C_0011582436895822534110 : +IdxBuffer
+    C_0007043218939190558953 o-- C_0009471690767333703623 : +VtxBuffer
+    C_0007043218939190558953 --> C_0014704053094806871321 : +_Data
+    C_0007043218939190558953 --> C_0005134924702469605015 : +_VtxWritePtr
+    C_0007043218939190558953 o-- C_0015440416510767548453 : +_Path
+    C_0007043218939190558953 o-- C_0004836110477701461133 : +_CmdHeader
+    C_0007043218939190558953 o-- C_0005088128771069141848 : +_Splitter
+    C_0007043218939190558953 o-- C_0002849351513573831191 : +_ClipRectStack
+    C_0007043218939190558953 o-- C_0001871288954282419329 : +_TextureStack
+    C_0007043218939190558953 o-- C_0012749318122479853214 : +_CallbacksDataBuf
+    C_0007043218939190558953 o-- C_0015891078690184554572 : +_DrawFlagsStack
+    C_0012065472576974270835 ..> C_0007043218939190558953 : 
+    C_0012065472576974270835 ..|> C_0017222341547090171578 : 
+    C_0001450616193407029189 ..> C_0000612504937351809831 : 
+    C_0001450616193407029189 ..|> C_0017222341547090171578 : 
+    C_0006128891640536946199 ..> C_0007043218939190558953 : 
+    C_0006128891640536946199 o-- C_0012065472576974270835 : +CmdLists
+    C_0006128891640536946199 o-- C_0004154694326974958552 : +DisplayPos
+    C_0006128891640536946199 o-- C_0004154694326974958552 : +DisplaySize
+    C_0006128891640536946199 o-- C_0004154694326974958552 : +FramebufferScale
+    C_0006128891640536946199 --> C_0009210603161397886921 : +OwnerViewport
+    C_0006128891640536946199 --> C_0000612504937351809831 : +Textures
+    C_0006128891640536946199 --> C_0001450616193407029189 : +Textures
+    C_0006128891640536946199 --> C_0017222341547090171578 : +Textures
+    C_0000006719864014660699 ..> C_0012174816777534788401 : 
+    C_0000006719864014660699 ..|> C_0017222341547090171578 : 
+    C_0000612504937351809831 ..> C_0003978164807005583507 : 
+    C_0000612504937351809831 o-- C_0013685234474398069557 : +Status
+    C_0000612504937351809831 o-- C_0012861478940966982949 : +Format
+    C_0000612504937351809831 o-- C_0012174816777534788401 : +UsedRect
+    C_0000612504937351809831 o-- C_0012174816777534788401 : +UpdateRect
+    C_0000612504937351809831 o-- C_0000006719864014660699 : +Updates
+    C_0004255185483531253650 o-- C_0004154694326974958552 : +GlyphOffset
+    C_0004255185483531253650 --> C_0003563883090932305577 : +DstFont
+    C_0004255185483531253650 --> C_0006761674829871321807 : +FontLoader
+    C_0004550479083123729234 ..|> C_0017222341547090171578 : 
+    C_0013369216492088436202 ..> C_0017222341547090171578 : 
+    C_0013369216492088436202 o-- C_0004550479083123729234 : +UsedChars
+    C_0000875454133899566882 o-- C_0004154694326974958552 : +uv0
+    C_0000875454133899566882 o-- C_0004154694326974958552 : +uv1
+    C_0005226775520013221966 ..> C_0003563883090932305577 : 
+    C_0005226775520013221966 ..|> C_0017222341547090171578 : 
+    C_0014991048444522340883 ..> C_0004255185483531253650 : 
+    C_0014991048444522340883 ..|> C_0017222341547090171578 : 
+    C_0009719208611411302400 ..> C_0014704053094806871321 : 
+    C_0009719208611411302400 ..|> C_0017222341547090171578 : 
+    C_0012516879244947909316 ..> C_0004255185483531253650 : 
+    C_0012516879244947909316 ..> C_0003563883090932305577 : 
+    C_0012516879244947909316 ..> C_0003978164807005583507 : 
+    C_0012516879244947909316 o-- C_0012861478940966982949 : +TexDesiredFormat
+    C_0012516879244947909316 --> C_0000612504937351809831 : +TexData
+    C_0012516879244947909316 o-- C_0001450616193407029189 : +TexList
+    C_0012516879244947909316 o-- C_0004154694326974958552 : +TexUvScale
+    C_0012516879244947909316 o-- C_0004154694326974958552 : +TexUvWhitePixel
+    C_0012516879244947909316 o-- C_0005226775520013221966 : +Fonts
+    C_0012516879244947909316 o-- C_0014991048444522340883 : +Sources
+    C_0012516879244947909316 o-- C_0009719208611411302400 : +DrawListSharedDatas
+    C_0012516879244947909316 --> C_0003884191943987116786 : +Builder
+    C_0012516879244947909316 --> C_0006761674829871321807 : +FontLoader
+    C_0012516879244947909316 --> C_0008778555029687894679 : +OwnerContext
+    C_0012516879244947909316 o-- C_0000875454133899566882 : +TempRect
+    C_0012516879244947909316 o-- C_0001245741690441127863 : 
+    C_0001245741690441127863 o-- C_0003978164807005583507 : +TexRef
+    C_0001245741690441127863 o-- C_0003978164807005583507 : +TexID
+    C_0002453343523474309937 ..|> C_0017222341547090171578 : 
+    C_0004384958841503911190 ..|> C_0017222341547090171578 : 
+    C_0014640546188552491940 ..> C_0005701254738543081295 : 
+    C_0014640546188552491940 ..|> C_0017222341547090171578 : 
+    C_0003987893817151015343 ..> C_0005701254738543081295 : 
+    C_0003987893817151015343 o-- C_0002453343523474309937 : +IndexAdvanceX
+    C_0003987893817151015343 o-- C_0004384958841503911190 : +IndexLookup
+    C_0003987893817151015343 o-- C_0014640546188552491940 : +Glyphs
+    C_0003987893817151015343 --> C_0003563883090932305577 : +OwnerFont
+    C_0015771525322244008136 ..> C_0004255185483531253650 : 
+    C_0015771525322244008136 ..|> C_0014991048444522340883 : 
+    C_0003563883090932305577 ..> C_0004154694326974958552 : 
+    C_0003563883090932305577 ..> C_0007043218939190558953 : 
+    C_0003563883090932305577 ..> C_0011915251363486582223 : 
+    C_0003563883090932305577 --> C_0003987893817151015343 : +LastBaked
+    C_0003563883090932305577 --> C_0012516879244947909316 : +OwnerAtlas
+    C_0003563883090932305577 o-- C_0015771525322244008136 : +Sources
+    C_0003563883090932305577 o-- C_0015115553131451351423 : +RemapPairs
+    C_0009210603161397886921 o-- C_0004154694326974958552 : +Pos
+    C_0009210603161397886921 o-- C_0004154694326974958552 : +Size
+    C_0009210603161397886921 o-- C_0004154694326974958552 : +FramebufferScale
+    C_0009210603161397886921 o-- C_0004154694326974958552 : +WorkPos
+    C_0009210603161397886921 o-- C_0004154694326974958552 : +WorkSize
+    C_0003096626716081895416 o-- C_0001450616193407029189 : +Textures
+    C_0004333302482615461923 o-- C_0004154694326974958552 : +InputPos
 
 %% Generated with clang-uml, version 0.6.2-25-g5e2993e
 %% LLVM version Debian clang version 19.1.7 (3+b1)
