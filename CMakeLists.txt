@@ -8,15 +8,23 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # Use system packages for native builds
-find_path(GLM_INCLUDE_DIR glm/glm.hpp)
-if(NOT GLM_INCLUDE_DIR)
-    message(FATAL_ERROR "GLM headers not found. Install libglm-dev or enable FetchContent.")
+if(CMAKE_TOOLCHAIN_FILE MATCHES "mingw")
+    # Cross-compilation: Use FetchContent for GLM (system headers would conflict)
+    set(GLM_USE_FETCHCONTENT ON)
+else()
+    find_path(GLM_INCLUDE_DIR glm/glm.hpp)
+    if(NOT GLM_INCLUDE_DIR)
+        message(FATAL_ERROR "GLM headers not found. Install libglm-dev or enable FetchContent.")
+    endif()
+    set(GLM_USE_SYSTEM ON)
 endif()
 find_package(OpenGL REQUIRED)
 
 # Create interface library for GLM (header-only)
 add_library(glm INTERFACE)
-target_include_directories(glm INTERFACE ${GLM_INCLUDE_DIR})
+if(DEFINED GLM_USE_SYSTEM)
+    target_include_directories(glm INTERFACE ${GLM_INCLUDE_DIR})
+endif()
 target_compile_definitions(glm INTERFACE GLM_ENABLE_EXPERIMENTAL)
 
 # Cross-compilation: Build GLFW and GLM from source for Windows
@@ -38,20 +46,19 @@ if(CMAKE_TOOLCHAIN_FILE MATCHES "mingw")
         add_subdirectory(${glfw_SOURCE_DIR} ${glfw_BINARY_DIR})
     endif()
     
-    # Download GLM (header-only library)
+    # Download GLM (header-only library) - just populate, don't create target
     FetchContent_Declare(
-        glm
+        glm_fc
         GIT_REPOSITORY https://github.com/g-truc/glm.git
         GIT_TAG 1.0.1
     )
-    FetchContent_GetProperties(glm)
-    if(NOT glm_POPULATED)
-        FetchContent_Populate(glm)
+    FetchContent_GetProperties(glm_fc)
+    if(NOT glm_fc_POPULATED)
+        FetchContent_Populate(glm_fc)
     endif()
     
-    # Override GLM with FetchContent version
-    set_target_properties(glm PROPERTIES INTERFACE_COMPILE_DEFINITIONS "GLM_ENABLE_EXPERIMENTAL")
-    target_include_directories(glm INTERFACE ${glm_SOURCE_DIR})
+    # Use populated GLM source directory for include paths
+    target_include_directories(glm INTERFACE ${glm_fc_SOURCE_DIR})
 else()
     find_package(glfw3 CONFIG REQUIRED)
 endif()

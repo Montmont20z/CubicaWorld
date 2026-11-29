@@ -102,6 +102,14 @@ extern "C" {
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN 1
 #endif
+/* Fix MinGW-w64 _wcsicmp bug (GCC 14 + MinGW-w64) */
+#include <wchar.h>
+#ifndef _WCSICMP_DECLARED
+__CRT_INLINE int _wcsicmp(const wchar_t *s1, const wchar_t *s2) {
+    return wcscmp(s1, s2);
+}
+#define _WCSICMP_DECLARED 1
+#endif
 #include <windows.h>
 #endif
 #ifndef APIENTRY
@@ -644,6 +652,14 @@ extern "C" {
 #if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN 1
+#endif
+/* Fix MinGW-w64 _wcsicmp bug (GCC 14 + MinGW-w64) */
+#include <wchar.h>
+#ifndef _WCSICMP_DECLARED
+__CRT_INLINE int _wcsicmp(const wchar_t *s1, const wchar_t *s2) {
+    return wcscmp(s1, s2);
+}
+#define _WCSICMP_DECLARED 1
 #endif
 #include <windows.h>
 
